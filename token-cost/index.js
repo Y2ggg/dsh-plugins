@@ -1,7 +1,7 @@
 /**
  * Host half of `@william-yang/dsh-token-cost`.
  *
- * Two responsibilities:
+ * Three responsibilities:
  *
  * 1. Register the `tokenCostUsage` Session projection. The shipped
  *    `tokenUsage` projection answers how many tokens were billed but discards
@@ -9,10 +9,13 @@
  *    folds the same durable events into per-route buckets for the whole log,
  *    per-turn buckets, and a `messageId → turn` index so a per-message pill can
  *    find its own Turn without reading the loaded window.
- * 2. Serve `GET /api/token-cost/config`: the USD price table (`prices.json`)
- *    plus the current USD→CNY rate. The rate is fetched from a public
- *    exchange-rate API and refreshed weekly by the Host, so the browser never
- *    calls a third party and no CORS/CSP rule can break the figure.
+ * 2. Read the model list the live DSH LLM registry exposes and look it up in
+ *    the models.dev public price catalog. The checked-in `prices.json` stays
+ *    as the offline fallback; live matches are provider-qualified overrides.
+ * 3. Serve `GET /api/token-cost/config`: the resolved USD price table, its
+ *    match provenance, plus the current USD→CNY rate. The rate is fetched from
+ *    a public exchange-rate API and refreshed weekly by the Host, so the
+ *    browser never calls a third party and no CORS/CSP rule can break it.
  *
  * The projection and route are deliberately independent: the pills still work
  * from the projection if the Web server is absent, and the route still answers
@@ -20,6 +23,12 @@
  */
 
 import { readFileSync, statSync } from 'node:fs'
+import {
+  MODELS_DEV_NAME,
+  MODELS_DEV_URL,
+  normalizeModelsDevCatalog,
+  resolveConfiguredPrices,
+} from './pricing.js'
 
 /** Exact route the Client half reads. */
 const ROUTE_PATH = '/api/token-cost/config'
@@ -29,6 +38,18 @@ const WEEK_MS = 7 * 24 * 60 * 60 * 1000
 
 /** Check the rate hourly; a normal refresh happens only when the cached rate is a week old. */
 const RATE_CHECK_MS = 60 * 60 * 1000
+
+/** Re-read the live model price catalog every six hours. */
+const PRICE_CATALOG_TTL_MS = 6 * 60 * 60 * 1000
+
+/** Do not hammer models.dev after a failed attempt. */
+const PRICE_RETRY_MS = 10 * 60 * 1000
+
+/** Check whether a price refresh is due once an hour while the Host stays up. */
+const PRICE_CHECK_MS = 60 * 60 * 1000
+
+/** A slow catalog endpoint must not hold a config request open indefinitely. */
+const PRICE_TIMEOUT_MS = 15_000
 
 /** Used until a public rate is fetched; close to the long-run USD/CNY level. */
 const RATE_FALLBACK = 6.7
@@ -65,6 +86,26 @@ let rateRefresh = null
 
 /** Last-read `prices.json` value, re-read when its mtime changes. */
 const pricesCache = { mtimeMs: -1, value: { models: {}, source: '', generatedAt: '' } }
+
+/** models.dev catalog, fetched for the models the live DSH registry exposes. */
+const priceState = {
+  catalog: new Map(),
+  /** Epoch ms of the last successful refresh (including a 304 validation). */
+  fetchedAt: null,
+  /** Epoch ms of the last attempt, successful or not. */
+  lastAttemptAt: null,
+  error: null,
+  etag: null,
+}
+
+/** In-flight catalog refresh shared by concurrent requests and the timer. */
+let priceRefresh = null
+
+/**
+ * Last configured model list handled by a config request. A changed list is a
+ * reason to retry a still-missing live lookup instead of waiting for the TTL.
+ */
+let lastConfiguredSignature = null
 
 /**
  * Whether a value is a usable USD→CNY rate.
@@ -143,6 +184,159 @@ function readPrices() {
     console.warn('token-cost: prices.json could not be read:', error)
   }
   return pricesCache.value
+}
+
+/* ------------------------------------------------------------------------- *
+ * Live model prices for the models configured in DSH
+ * ------------------------------------------------------------------------- */
+
+/**
+ * @param error - thrown value.
+ * @returns a short message suitable for a same-origin diagnostic.
+ */
+function errorMessage(error) {
+  return error instanceof Error ? error.message : String(error)
+}
+
+/**
+ * Stable identity for one discovered model list.
+ * @param models - sorted `{ provider, model }` pairs.
+ * @returns JSON signature.
+ */
+function configuredModelSignature(models) {
+  return JSON.stringify(models.map(entry => [entry.provider, entry.model]))
+}
+
+/**
+ * Read the model list DSH actually exposes right now. The public LLM registry
+ * is the source of truth: provider profiles, key availability, and catalog
+ * changes all appear here without this plugin parsing the user's config file.
+ * @param ctx - context that may provide `llm`.
+ * @returns configured models and per-provider listing failures.
+ */
+async function discoverConfiguredModels(ctx) {
+  const llm = ctx.get('llm')
+  if (llm === undefined || llm === null) return { models: [], failures: [] }
+
+  let providers
+  try {
+    providers = await llm.listProviders()
+  } catch (error) {
+    return { models: [], failures: [{ provider: '*', message: errorMessage(error) }] }
+  }
+  if (!Array.isArray(providers)) return { models: [], failures: [] }
+
+  const outcomes = await Promise.all(providers.map(async (entry) => {
+    const provider = typeof entry === 'string' ? entry : entry?.id
+    if (typeof provider !== 'string' || provider === '') return { models: [], failure: null }
+    try {
+      const advertised = await llm.listModels(provider)
+      if (!Array.isArray(advertised)) throw new TypeError('listModels did not return an array')
+      return {
+        models: advertised.flatMap((model) => {
+          const id = typeof model === 'string' ? model : model?.id
+          return typeof id === 'string' && id !== '' ? [{ provider, model: id }] : []
+        }),
+        failure: null,
+      }
+    } catch (error) {
+      return { models: [], failure: { provider, message: errorMessage(error) } }
+    }
+  }))
+
+  const seen = new Set()
+  const models = []
+  const failures = []
+  for (const outcome of outcomes) {
+    if (outcome.failure !== null) failures.push(outcome.failure)
+    for (const entry of outcome.models) {
+      const key = `${entry.provider}\u0000${entry.model}`
+      if (seen.has(key)) continue
+      seen.add(key)
+      models.push(entry)
+    }
+  }
+  models.sort((left, right) => left.provider.localeCompare(right.provider)
+    || left.model.localeCompare(right.model))
+  return { models, failures }
+}
+
+/**
+ * Fetch the models.dev catalog, revalidating with its ETag.
+ * @returns either a fresh normalized catalog, or an unchanged marker for 304.
+ */
+async function fetchModelsDevCatalog() {
+  const headers = { accept: 'application/json' }
+  if (typeof priceState.etag === 'string' && priceState.etag !== '') {
+    headers['if-none-match'] = priceState.etag
+  }
+  const response = await fetch(MODELS_DEV_URL, {
+    headers,
+    signal: AbortSignal.timeout(PRICE_TIMEOUT_MS),
+  })
+  if (response.status === 304) {
+    if (priceState.catalog.size === 0) throw new Error('models.dev returned 304 before any catalog was loaded')
+    return { unchanged: true }
+  }
+  if (!response.ok) throw new Error(`models.dev returned HTTP ${response.status}`)
+  const payload = await response.json()
+  const catalog = normalizeModelsDevCatalog(payload)
+  if (catalog.size === 0) throw new Error('models.dev returned no usable model prices')
+  return { catalog, etag: response.headers.get('etag') }
+}
+
+/**
+ * Refresh the shared models.dev cache when it is stale or a retry is due.
+ * Network failures never reject: the previous catalog (or the checked-in
+ * snapshot) keeps serving, with the failure exposed in the config payload.
+ * @param force - bypass the TTL/retry guard for an explicit refresh.
+ * @returns the current price facts after the attempt.
+ */
+function ensurePriceCatalog(force) {
+  const now = Date.now()
+  const fresh = priceState.fetchedAt !== null
+    && now - priceState.fetchedAt < PRICE_CATALOG_TTL_MS
+  if (fresh && !force) return Promise.resolve(priceState)
+  if (priceRefresh !== null) return priceRefresh
+  if (!force && priceState.lastAttemptAt !== null
+    && now - priceState.lastAttemptAt < PRICE_RETRY_MS) {
+    return Promise.resolve(priceState)
+  }
+
+  priceState.lastAttemptAt = now
+  priceRefresh = fetchModelsDevCatalog()
+    .then((result) => {
+      if (result.catalog !== undefined) priceState.catalog = result.catalog
+      if (typeof result.etag === 'string' && result.etag !== '') priceState.etag = result.etag
+      priceState.fetchedAt = Date.now()
+      priceState.error = null
+      return priceState
+    })
+    .catch((error) => {
+      priceState.error = errorMessage(error)
+      return priceState
+    })
+    .finally(() => {
+      priceRefresh = null
+    })
+  return priceRefresh
+}
+
+/**
+ * Hourly warm-up check. It consults the live DSH model list first, so the
+ * plugin never downloads or expands a price catalog when no model is configured.
+ * @param ctx - context that may provide `llm`.
+ * @returns resolves after any refresh attempt.
+ */
+async function refreshModelPricesIfNeeded(ctx) {
+  const discovery = await discoverConfiguredModels(ctx)
+  if (discovery.models.length === 0) return
+  const signature = configuredModelSignature(discovery.models)
+  const listChanged = lastConfiguredSignature !== null && signature !== lastConfiguredSignature
+  lastConfiguredSignature = signature
+  const stale = priceState.fetchedAt === null
+    || Date.now() - priceState.fetchedAt >= PRICE_CATALOG_TTL_MS
+  if (stale || listChanged) await ensurePriceCatalog(listChanged)
 }
 
 /* ------------------------------------------------------------------------- *
@@ -552,8 +746,27 @@ async function serveConfig(ctx, request, response) {
       return
     }
 
-    await ensureRate(false)
     const prices = readPrices()
+    const rateTask = ensureRate(false)
+
+    const discovery = await discoverConfiguredModels(ctx)
+    const signature = configuredModelSignature(discovery.models)
+    const listChanged = lastConfiguredSignature !== null && signature !== lastConfiguredSignature
+    lastConfiguredSignature = signature
+
+    let resolved = resolveConfiguredPrices(discovery.models, prices.models, priceState.catalog)
+    if (discovery.models.length > 0) {
+      await ensurePriceCatalog(false)
+      resolved = resolveConfiguredPrices(discovery.models, prices.models, priceState.catalog)
+      // A new DSH configuration is the one case worth bypassing the six-hour
+      // cache: retry a still-missing model once with the latest catalog.
+      if (listChanged && resolved.stats.missing > 0) {
+        await ensurePriceCatalog(true)
+        resolved = resolveConfiguredPrices(discovery.models, prices.models, priceState.catalog)
+      }
+    }
+
+    await rateTask
     const now = Date.now()
     const generatedAt = rateState.at === null ? now : rateState.at
     sendJson(response, 200, {
@@ -566,9 +779,20 @@ async function serveConfig(ctx, request, response) {
       // A stale flag covers a week of failed refreshes after one success.
       rateStale: rateState.at === null || now - rateState.at > WEEK_MS,
       nextRefreshAt: new Date(generatedAt + WEEK_MS).toISOString(),
-      prices: prices.models,
-      pricesSource: prices.source,
+      prices: resolved.prices,
+      pricesSource: resolved.stats.live > 0 ? `${prices.source} + ${MODELS_DEV_NAME}` : prices.source,
       pricesGeneratedAt: prices.generatedAt,
+      pricing: {
+        source: MODELS_DEV_NAME,
+        url: MODELS_DEV_URL,
+        fetchedAt: priceState.fetchedAt === null ? null : new Date(priceState.fetchedAt).toISOString(),
+        stale: priceState.fetchedAt === null || now - priceState.fetchedAt > PRICE_CATALOG_TTL_MS,
+        error: priceState.error,
+        nextRefreshAt: new Date((priceState.fetchedAt ?? now) + PRICE_CATALOG_TTL_MS).toISOString(),
+        ...resolved.stats,
+        routes: resolved.routes,
+        discoveryFailures: discovery.failures,
+      },
     })
   } catch (error) {
     console.warn('token-cost: config request failed:', error)
@@ -586,7 +810,8 @@ export const name = 'token-cost'
 export const inject = ['sessionProjections']
 
 /**
- * Register the projection, the config route, and the weekly rate refresh.
+ * Register the projection, the config route, the live model-price lookup, and
+ * the weekly rate refresh.
  * @param ctx - Host plugin context.
  */
 export function apply(ctx) {
@@ -616,6 +841,19 @@ export function apply(ctx) {
       path: ROUTE_PATH,
       handler: (request, response) => serveConfig(scoped, request, response),
     }), 'token-cost: config route')
+
+    scoped.effect(() => {
+      // Warm from the configured model list now; the hourly check revalidates
+      // the six-hour cache while the Host stays up.
+      void refreshModelPricesIfNeeded(scoped)
+        .catch(error => console.warn('token-cost: model price warm-up failed:', error))
+      const timer = setInterval(() => {
+        void refreshModelPricesIfNeeded(scoped)
+          .catch(error => console.warn('token-cost: model price refresh failed:', error))
+      }, PRICE_CHECK_MS)
+      timer.unref?.()
+      return () => clearInterval(timer)
+    }, 'token-cost: configured model prices')
   })
 
   ctx.effect(() => {

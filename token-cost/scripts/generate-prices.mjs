@@ -59,6 +59,31 @@ for (const providerFile of PROVIDERS) {
   }
 }
 
+// A newer pi-ai release removes older models from its catalog. Keep those
+// already-known prices as the lowest-priority fallback so old Session logs do
+// not suddenly become unpriced; the fresh catalog and explicit overrides both
+// replace a retained row.
+const target = new URL('../prices.json', import.meta.url)
+let retained = 0
+try {
+  const previous = JSON.parse(readFileSync(target, 'utf8'))
+  for (const [id, price] of Object.entries(previous.models ?? {})) {
+    if (models.has(id)) continue
+    const normalized = {
+      input: price?.input,
+      output: price?.output,
+      cacheRead: price?.cacheRead ?? 0,
+      cacheWrite: price?.cacheWrite ?? 0,
+    }
+    if (![normalized.input, normalized.output, normalized.cacheRead, normalized.cacheWrite]
+      .every(value => typeof value === 'number' && Number.isFinite(value) && value >= 0)) continue
+    models.set(id, normalized)
+    retained += 1
+  }
+} catch (error) {
+  if (error?.code !== 'ENOENT') throw error
+}
+
 // Explicit official prices for models the catalog omits or names differently;
 // they win over the generated catalog and are the only hand-maintained input.
 const overrides = JSON.parse(readFileSync(new URL('../prices.overrides.json', import.meta.url), 'utf8'))
@@ -82,10 +107,9 @@ const output = {
   currency: 'USD',
   unit: 'per 1M tokens',
   generatedAt: new Date().toISOString().slice(0, 10),
-  source: `@earendil-works/pi-ai ${catalogVersion} first-party model catalog plus prices.overrides.json`,
+  source: `@earendil-works/pi-ai ${catalogVersion} first-party model catalog plus prices.overrides.json; older snapshot rows retained when a catalog upgrade drops them`,
   models: sorted,
 }
 
-const target = new URL('../prices.json', import.meta.url)
 writeFileSync(target, `${JSON.stringify(output, null, 2)}\n`)
-console.log(`wrote ${Object.keys(sorted).length} model prices to ${target.pathname}`)
+console.log(`wrote ${Object.keys(sorted).length} model prices to ${target.pathname} (${retained} older rows retained)`)

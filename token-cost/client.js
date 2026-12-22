@@ -29,8 +29,8 @@ window.__ModuleLoader__.load({
     /** Host route that serves prices and the exchange rate. */
     const CONFIG_PATH = '/api/token-cost/config'
 
-    /** Re-read the Host config when its rate is a week old, matching the Host's refresh. */
-    const CONFIG_TTL_MS = 7 * 24 * 60 * 60 * 1000
+    /** Re-read Host config so a changed DSH model list shows up without a refresh. */
+    const CONFIG_POLL_MS = 5 * 60 * 1000
 
     /** Used only until the Host answers, or when it never does. */
     const FALLBACK_RATE = 6.7
@@ -101,6 +101,10 @@ window.__ModuleLoader__.load({
       'tokens': '{count} tok',
       'unpriced.routes': '未配置单价：{routes}',
       'note.estimate': '按模型目录单价估算，仅供参考。',
+      'price.auto': '已按 DSH 配置的 {total} 个模型获取单价：{live} 个来自 {source}，{snapshot} 个来自内置价目表{missing}。',
+      'price.missing': '，{count} 个暂未找到单价',
+      'price.updated': '更新于 {date}',
+      'price.unavailable': '未能从 {source} 获取模型单价，当前使用内置价目表。',
       'rate': '汇率 1 USD = {rate} CNY',
       'rate.updated': '更新于 {date}',
       'rate.fallback': '汇率暂不可用，按默认值 {rate} 估算。',
@@ -119,6 +123,10 @@ window.__ModuleLoader__.load({
       'tokens': '{count} tok',
       'unpriced.routes': 'No price configured: {routes}',
       'note.estimate': 'Estimated from catalog prices; for reference only.',
+      'price.auto': 'Checked {total} models configured in DSH: {live} priced from {source}, {snapshot} from the built-in table{missing}.',
+      'price.missing': '; {count} without a price',
+      'price.updated': 'Updated {date}',
+      'price.unavailable': 'Could not fetch model prices from {source}; using the built-in table.',
       'rate': 'Rate 1 USD = {rate} CNY',
       'rate.updated': 'Updated {date}',
       'rate.fallback': 'Rate unavailable; estimating at the default {rate}.',
@@ -155,6 +163,8 @@ window.__ModuleLoader__.load({
       rateStale: true,
       prices: FALLBACK_PRICES,
       pricesSource: 'built-in',
+      pricing: null,
+      loadedAt: 0,
     })
 
     let configPromise = null
@@ -189,30 +199,33 @@ window.__ModuleLoader__.load({
         configStore.set({
           ready: true,
           error: null,
+          loadedAt: Date.now(),
           rate: finitePositive(payload.rate) ?? FALLBACK_RATE,
           rateAt: typeof payload.rateAt === 'string' ? payload.rateAt : null,
           rateSource: typeof payload.rateSource === 'string' ? payload.rateSource : 'fallback',
           rateStale: payload.rateStale !== false,
           prices,
           pricesSource: typeof payload.pricesSource === 'string' ? payload.pricesSource : '',
+          pricing: payload.pricing !== null && typeof payload.pricing === 'object'
+            && !Array.isArray(payload.pricing) ? payload.pricing : null,
         })
       } catch (error) {
         configStore.set({
           ...configStore.getSnapshot(),
           ready: true,
           error: error instanceof Error ? error.message : String(error),
+          loadedAt: Date.now(),
         })
       }
     }
 
-    /** Start the one config request, retrying a failure or a week-old rate after a minute. */
+    /** Start the one config request, re-reading every five minutes and retrying failures sooner. */
     function ensureConfig() {
       const snapshot = configStore.getSnapshot()
       if (configPromise !== null) return
       const now = Date.now()
-      if (snapshot.ready && snapshot.error === null) {
-        const updatedAt = snapshot.rateAt === null ? Number.NaN : Date.parse(snapshot.rateAt)
-        if (!Number.isFinite(updatedAt) || now - updatedAt < CONFIG_TTL_MS) return
+      if (snapshot.ready && snapshot.error === null && now - snapshot.loadedAt < CONFIG_POLL_MS) {
+        return
       }
       if (now - configAttemptedAt < 60_000) return
       configAttemptedAt = now
@@ -486,6 +499,29 @@ window.__ModuleLoader__.load({
           .join(', ')
         notes.push(t('unpriced.routes', { routes: missing }))
       }
+      const pricing = config.pricing
+      const pricingTotal = pricing !== null && typeof pricing === 'object' && !Array.isArray(pricing)
+        ? finiteNonNegative(pricing.total) ?? 0 : 0
+      if (pricingTotal > 0) {
+        if (typeof pricing.fetchedAt === 'string' && pricing.fetchedAt !== '') {
+          const missing = finiteNonNegative(pricing.missing) ?? 0
+          const updated = formatRateTime(pricing.fetchedAt)
+          notes.push([
+            t('price.auto', {
+              total: formatTokens(pricingTotal),
+              live: formatTokens(finiteNonNegative(pricing.live) ?? 0),
+              snapshot: formatTokens(finiteNonNegative(pricing.snapshot) ?? 0),
+              source: typeof pricing.source === 'string' && pricing.source !== '' ? pricing.source : 'models.dev',
+              missing: missing > 0 ? t('price.missing', { count: formatTokens(missing) }) : '',
+            }),
+            updated === null ? null : t('price.updated', { date: updated }),
+          ].filter(part => part !== null).join(' · '))
+        } else if (typeof pricing.error === 'string' && pricing.error !== '') {
+          notes.push(t('price.unavailable', {
+            source: typeof pricing.source === 'string' && pricing.source !== '' ? pricing.source : 'models.dev',
+          }))
+        }
+      }
       if (config.rateSource === 'fallback') {
         notes.push(t('rate.fallback', { rate: config.rate.toFixed(4) }))
       } else {
@@ -707,14 +743,14 @@ window.__ModuleLoader__.load({
         }, SessionCostPill))
 
         // Start the Host request before the first pill mounts; a failure keeps
-        // the built-in table and retries on a later mount. The weekly timer
-        // lets a page left open pick up the Host's refreshed rate.
+        // the built-in table and retries on a later mount. Polling lets a page
+        // left open pick up a changed DSH model list and refreshed prices.
         ensureConfig()
         ctx.effect(() => {
-          const timer = setInterval(() => { void loadConfig() }, CONFIG_TTL_MS)
+          const timer = setInterval(() => { ensureConfig() }, CONFIG_POLL_MS)
           timer.unref?.()
           return () => clearInterval(timer)
-        }, 'token-cost: weekly config refresh')
+        }, 'token-cost: config refresh')
       },
     }
   },

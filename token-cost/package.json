@@ -1,9 +1,12 @@
 {
   "name": "@william-yang/dsh-token-cost",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "type": "module",
   "description": "Shows the money cost beside token usage, per turn and for the whole session.",
   "license": "MIT",
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  },
   "engines": {
     "dsh": "^0.3.0-rc.4"
   },
@@ -20,6 +23,7 @@
   "files": [
     "README.md",
     "index.js",
+    "pricing.js",
     "client.js",
     "prices.json",
     "prices.overrides.json",
