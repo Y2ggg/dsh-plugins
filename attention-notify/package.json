@@ -1,0 +1,39 @@
+{
+  "name": "@william-yang/dsh-attention-notify",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Reminds you when a turn finishes, needs approval, or asks you a question — even after you leave the window.",
+  "license": "MIT",
+  "engines": {
+    "dsh": "^0.3.0-rc.4"
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  },
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "README.md",
+    "index.js",
+    "client.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "icon.svg",
+    "docs"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": []
+    }
+  }
+}

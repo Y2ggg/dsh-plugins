@@ -1,0 +1,3 @@
+- insert:
+    - id: token-cost
+      name: '@william-yang/dsh-token-cost'

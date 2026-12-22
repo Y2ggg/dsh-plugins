@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Task notifications",
+    "description": "Reminds you when a turn finishes, fails, needs approval, or waits for an answer — and falls back to system notifications once the window is minimized or closed.",
+    "detail": "docs/DETAIL.md"
+  }
+}

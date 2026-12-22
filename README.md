@@ -1,0 +1,45 @@
+# DeepSeek Harness plugins
+
+由 [william-yang](https://github.com/Y2ggg) 维护的 DeepSeek Harness（DSH）插件。
+
+| 插件 | 功能 | npm |
+| --- | --- | --- |
+| [attention-notify](./attention-notify/README.md) | 任务完成、出错或等待你处理时提醒 | [@william-yang/dsh-attention-notify](https://www.npmjs.com/package/@william-yang/dsh-attention-notify) |
+| [session-deleter](./session-deleter/README.md) | 从侧边栏永久删除本机会话，并提供 `session_delete` 工具 | [@william-yang/dsh-session-deleter](https://www.npmjs.com/package/@william-yang/dsh-session-deleter) |
+| [session-search](./session-search/README.md) | 搜索当前会话完整日志并跳转到命中位置 | [@william-yang/dsh-session-search](https://www.npmjs.com/package/@william-yang/dsh-session-search) |
+| [token-cost](./token-cost/README.md) | 在 token 用量旁显示估算的人民币费用与明细 | [@william-yang/dsh-token-cost](https://www.npmjs.com/package/@william-yang/dsh-token-cost) |
+| [workspace-status](./workspace-status/README.md) | 在窗口底部汇总各工作区的运行中、待处理和未读会话 | [@william-yang/dsh-workspace-status](https://www.npmjs.com/package/@william-yang/dsh-workspace-status) |
+
+## 安装
+
+在已安装 `dsh` CLI 的环境里安装插件的 npm 包：
+
+```sh
+dsh plugin --profile <profile> add @william-yang/dsh-session-search
+```
+
+把包名换成上表中的其他名称即可安装对应插件。也可以让 DSH 中的 Agent 通过 `plugin_manager` 安装这个包。
+
+## 插件索引
+
+插件索引地址：
+
+<https://y2ggg.github.io/dsh-plugins/index.json>
+
+在 DSH 的 **插件 → 实验性插件** 中开启 **自定义插件索引**，然后在 **发现 → 添加索引源** 中填入上面的地址，就可以浏览和安装这些插件。插件索引的生成脚本是 [`scripts/build-plugin-index.mjs`](./scripts/build-plugin-index.mjs)；发布新版本后运行 `pnpm run build:index` 更新索引和图标。
+
+这些插件面向 DSH 0.3.x，当前在 0.3.0-rc.4 上验证。各插件的功能、限制和安装说明见上表中的链接。
+
+## 开发
+
+仓库是一个 pnpm workspace，五个插件包都是纯 JavaScript，无需构建步骤。
+
+```sh
+pnpm -r ls --depth -1
+```
+
+发布某个包的新版本时，更新该包的版本号并执行 `npm publish`，然后运行 `pnpm run build:index` 更新索引。
+
+## 许可证
+
+[MIT](./LICENSE)

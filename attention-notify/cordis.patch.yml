@@ -1,0 +1,46 @@
+# 任务提醒 / attention-notify 的 patch 层。
+#
+# `config` 是整套替换而不是深合并：profile 里想改一项时，也把其余想保留的键写全，
+# 否则它们会退回 index.js 里的默认值（两者取值一致，所以只写 `enabled` 也能跑）。
+- insert:
+    - id: attention-notify
+      name: '@william-yang/dsh-attention-notify'
+      config:
+        # 总开关。
+        enabled: true
+        # 通知文案语言：zh | en。
+        language: zh
+        # 通道：auto = 页面连着就用页面通知（归属于 DSH 应用，点击可跳会话）；
+        # host = 始终用系统通知。
+        channel: auto
+        # 页面不在了（渲染进程崩溃、Web 版关掉标签页）时是否改用系统通知。
+        # off：宁可静默也不出现“脚本编辑器”那种归属（默认）；system：允许系统通道。
+        fallback: 'off'
+        # 通知标题前缀，最终标题形如「DSH · 修复通知插件」。
+        titlePrefix: DSH
+        # 子代理会话自己的回合结束不提醒（它的结束用下面的 subagent 事件报告）。
+        includeSubagents: false
+        # 你正看着 DSH 页面时不打扰。
+        suppressWhenFocused: true
+        # 短于这个时长的回合不提醒（毫秒）。
+        minDurationMs: 3000
+        # 同一会话同一类事件的最小间隔（毫秒）。
+        throttleMs: 15000
+        # 通知正文最多多少字符。
+        bodyLimit: 160
+        events:
+          done: true
+          error: true
+          attention: true
+          subagent: false
+        sound:
+          done: Glass
+          error: Basso
+          attention: Ping
+          subagent: Pop
+        quietHours:
+          # 静音时段，形如 "22:00" 与 "08:00"；留空表示不启用。
+          start: ''
+          end: ''
+          # 静音时段里仍然提醒“等你审批/回答”。
+          exceptAttention: true

@@ -1,0 +1,163 @@
+{
+  "format": 1,
+  "title": {
+    "en": "DeepSeek Harness plugins by william-yang",
+    "zh": "william-yang 的 DeepSeek Harness 插件"
+  },
+  "description": {
+    "en": "Plugins for DeepSeek Harness: task notifications, session tools, token cost, and workspace status.",
+    "zh": "DeepSeek Harness 插件：任务提醒、会话工具、token 费用与工作区状态。"
+  },
+  "plugins": [
+    {
+      "name": "@william-yang/dsh-attention-notify",
+      "title": {
+        "en": "Task notifications",
+        "zh": "任务提醒"
+      },
+      "description": {
+        "en": "Reminds you when a turn finishes, fails, needs approval, or waits for an answer — and falls back to system notifications once the window is minimized or closed.",
+        "zh": "回合完成、出错、等待审批或等待回答时提醒你；窗口最小化或页面关掉后走系统通知通道。"
+      },
+      "icon": "icons/attention-notify.svg",
+      "author": "william-yang",
+      "homepage": "https://github.com/Y2ggg/dsh-plugins#readme",
+      "repository": {
+        "url": "https://github.com/Y2ggg/dsh-plugins",
+        "directory": "attention-notify"
+      },
+      "versions": [
+        {
+          "version": "1.0.0",
+          "publishTimestamp": 1797924380,
+          "source": {
+            "type": "npm"
+          },
+          "engines": {
+            "dsh": "^0.3.0-rc.4"
+          }
+        }
+      ]
+    },
+    {
+      "name": "@william-yang/dsh-session-deleter",
+      "title": {
+        "en": "Session Deleter",
+        "zh": "会话删除器"
+      },
+      "description": {
+        "en": "Adds a permanent Delete session action to the menu of every conversation in the sidebar.",
+        "zh": "在侧边栏每个会话的「⋯」菜单里增加「删除会话」，可永久移除该会话的本地日志。"
+      },
+      "icon": "icons/session-deleter.svg",
+      "author": "william-yang",
+      "homepage": "https://github.com/Y2ggg/dsh-plugins#readme",
+      "repository": {
+        "url": "https://github.com/Y2ggg/dsh-plugins",
+        "directory": "session-deleter"
+      },
+      "versions": [
+        {
+          "version": "1.0.0",
+          "publishTimestamp": 1797924442,
+          "source": {
+            "type": "npm"
+          },
+          "engines": {
+            "dsh": "^0.3.0-rc.4"
+          }
+        }
+      ]
+    },
+    {
+      "name": "@william-yang/dsh-session-search",
+      "title": {
+        "en": "Conversation search",
+        "zh": "会话内容搜索"
+      },
+      "description": {
+        "en": "Adds a search control at the left of the composer, and Ctrl/Cmd+F opens the same panel: it searches the current conversation's complete log (prompts, answers, and optionally reasoning, tool calls, and tool results), not only the loaded window; choosing a result jumps to that turn and highlights it, with an explicit message when the row cannot be located. It also gives the agent a session_content_search tool for content beyond the context window.",
+        "zh": "在输入框左侧新增搜索按钮，按 Ctrl/Cmd+F 也能打开：搜索当前会话的完整日志（提问、回答，以及可选的思考、工具调用与结果），不只看已加载的那一段；选中结果会跳转到对应轮次并高亮，找不到时明确提示。同时给 Agent 提供 session_content_search 工具，可回看超出上下文窗口的早期内容。"
+      },
+      "icon": "icons/session-search.svg",
+      "author": "william-yang",
+      "homepage": "https://github.com/Y2ggg/dsh-plugins#readme",
+      "repository": {
+        "url": "https://github.com/Y2ggg/dsh-plugins",
+        "directory": "session-search"
+      },
+      "versions": [
+        {
+          "version": "1.0.0",
+          "publishTimestamp": 1797924499,
+          "source": {
+            "type": "npm"
+          },
+          "engines": {
+            "dsh": "^0.3.0-rc.4"
+          }
+        }
+      ]
+    },
+    {
+      "name": "@william-yang/dsh-token-cost",
+      "title": {
+        "en": "Token cost",
+        "zh": "Token 费用"
+      },
+      "description": {
+        "en": "Shows money beside token usage, both for each turn and for the whole session: USD catalog prices converted to CNY at a rate refreshed weekly, with a click-open breakdown of input, cache, and output buckets.",
+        "zh": "在每轮回答和整个会话的 token 用量旁显示金额：按模型目录单价计算美元费用，再按每周自动更新的 USD→CNY 汇率折算成人民币，点击可查看输入、缓存、输出各档明细。"
+      },
+      "icon": "icons/token-cost.svg",
+      "author": "william-yang",
+      "homepage": "https://github.com/Y2ggg/dsh-plugins#readme",
+      "repository": {
+        "url": "https://github.com/Y2ggg/dsh-plugins",
+        "directory": "token-cost"
+      },
+      "versions": [
+        {
+          "version": "1.1.0",
+          "publishTimestamp": 1797924639,
+          "source": {
+            "type": "npm"
+          },
+          "engines": {
+            "dsh": "^0.3.0-rc.4"
+          }
+        }
+      ]
+    },
+    {
+      "name": "@william-yang/dsh-workspace-status",
+      "title": {
+        "en": "Workspace status bar",
+        "zh": "工作区状态栏"
+      },
+      "description": {
+        "en": "Adds a slim bar at the bottom of the window showing which workspaces have sessions that are running, waiting for you, or completed but unread, even when workspaces are folded or the sidebar is collapsed. A workspace chip opens its session directly when there is one, or lists that workspace's active sessions when there are several. Entering a session from the bar or a notification expands its group and scrolls the sidebar to it; the conversation header also shows the workspace name.",
+        "zh": "在窗口底部加入一条工作区状态栏，显示哪些工作区有会话正在运行、等待你处理（审批、回答或确认计划），或已完成未读；工作区折叠或侧边栏收起时仍然可见。工作区只有一个活跃会话时点击直接进入，有多个时弹窗列出它的活跃会话。从状态栏或通知进入会话时，左侧工作区会展开并定位到会话；会话标题旁也会显示工作区名称。"
+      },
+      "icon": "icons/workspace-status.svg",
+      "author": "william-yang",
+      "homepage": "https://github.com/Y2ggg/dsh-plugins#readme",
+      "repository": {
+        "url": "https://github.com/Y2ggg/dsh-plugins",
+        "directory": "workspace-status"
+      },
+      "versions": [
+        {
+          "version": "1.0.0",
+          "publishTimestamp": 1797924472,
+          "source": {
+            "type": "npm"
+          },
+          "engines": {
+            "dsh": "^0.3.0-rc.4"
+          }
+        }
+      ]
+    }
+  ]
+}

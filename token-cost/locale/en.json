@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Token cost",
+    "description": "Shows money beside token usage, both for each turn and for the whole session: USD catalog prices converted to CNY at a rate refreshed weekly, with a click-open breakdown of input, cache, and output buckets."
+  }
+}

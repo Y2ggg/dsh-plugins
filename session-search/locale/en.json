@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Conversation search",
+    "description": "Adds a search control at the left of the composer, and Ctrl/Cmd+F opens the same panel: it searches the current conversation's complete log (prompts, answers, and optionally reasoning, tool calls, and tool results), not only the loaded window; choosing a result jumps to that turn and highlights it, with an explicit message when the row cannot be located. It also gives the agent a session_content_search tool for content beyond the context window."
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Workspace status bar",
+    "description": "Adds a slim bar at the bottom of the window showing which workspaces have sessions that are running, waiting for you, or completed but unread, even when workspaces are folded or the sidebar is collapsed. A workspace chip opens its session directly when there is one, or lists that workspace's active sessions when there are several. Entering a session from the bar or a notification expands its group and scrolls the sidebar to it; the conversation header also shows the workspace name."
+  }
+}

@@ -1,0 +1,6 @@
+packages:
+  - attention-notify
+  - session-deleter
+  - session-search
+  - token-cost
+  - workspace-status

@@ -1,0 +1,5 @@
+# 工作区状态栏 / workspace-status。
+# 只有浏览器半边；Host 入口为空，用来让本包成为可加载的 bundle 行。
+- insert:
+    - id: workspace-status
+      name: '@william-yang/dsh-workspace-status'
