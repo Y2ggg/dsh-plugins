@@ -2,6 +2,7 @@
 import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { renderPluginSite } from './build-plugin-site.mjs'
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
 const docsDir = path.join(root, 'docs')
@@ -84,4 +85,5 @@ const index = {
 
 await writeFile(path.join(docsDir, 'index.json'), `${JSON.stringify(index, null, 2)}\n`)
 await writeFile(path.join(docsDir, '.nojekyll'), '')
-console.log(`Wrote docs/index.json with ${plugins.length} plugins`)
+await writeFile(path.join(docsDir, 'index.html'), renderPluginSite(index))
+console.log(`Wrote docs/index.json and docs/index.html with ${plugins.length} plugins`)

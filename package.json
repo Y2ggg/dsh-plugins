@@ -4,6 +4,7 @@
   "private": true,
   "license": "MIT",
   "scripts": {
-    "build:index": "node scripts/build-plugin-index.mjs"
+    "build:index": "node scripts/build-plugin-index.mjs",
+    "build:site": "node scripts/build-plugin-site.mjs"
   }
 }

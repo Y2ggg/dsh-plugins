@@ -1,0 +1,298 @@
+<!doctype html>
+<!-- 由 scripts/build-plugin-site.mjs 从 docs/index.json 生成，请勿手工编辑。 -->
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>william-yang 的 DeepSeek Harness 插件</title>
+  <meta name="description" content="DeepSeek Harness 插件：任务提醒、会话工具、token 费用与工作区状态。">
+  <meta name="theme-color" content="#f4f6ef" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#131f1c" media="(prefers-color-scheme: dark)">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="william-yang 的 DeepSeek Harness 插件">
+  <meta property="og:title" content="william-yang 的 DeepSeek Harness 插件">
+  <meta property="og:description" content="DeepSeek Harness 插件：任务提醒、会话工具、token 费用与工作区状态。">
+  <meta property="og:url" content="https://y2ggg.github.io/dsh-plugins/">
+  <link rel="canonical" href="https://y2ggg.github.io/dsh-plugins/">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="alternate" type="application/json" href="index.json" title="DeepSeek Harness 插件索引">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">跳到主要内容</a>
+
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="./" aria-label="DeepSeek Harness 插件首页">
+        <img src="favicon.svg" alt="" width="30" height="30">
+        <span>DSH 插件</span>
+      </a>
+      <nav class="site-nav" aria-label="主导航">
+        <a href="#plugins">插件</a>
+        <a href="#install">安装</a>
+        <a href="#index">插件索引</a>
+        <a class="nav-github" href="https://github.com/Y2ggg/dsh-plugins">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero wrap" aria-labelledby="hero-title">
+      <p class="eyebrow">DeepSeek Harness · plugin collection</p>
+      <h1 id="hero-title">给 DeepSeek Harness<br><span class="highlight">加几个顺手的小插件。</span></h1>
+      <p class="lead">5 个开源的 DeepSeek Harness 插件：任务提醒、会话删除、会话搜索、Token 费用与工作区状态。纯 JavaScript，无需构建；从 npm 安装，也可以在 DSH 的插件索引里发现。</p>
+      <div class="actions">
+        <a class="button primary" href="#plugins">浏览插件 <span aria-hidden="true">↓</span></a>
+        <a class="button secondary" href="https://github.com/Y2ggg/dsh-plugins">查看源码 <span aria-hidden="true">↗</span></a>
+      </div>
+      <ul class="assurances" aria-label="项目特点">
+        <li>MIT 开源</li>
+        <li>5 个插件</li>
+        <li>无需构建</li>
+        <li>DSH 0.3.x</li>
+      </ul>
+    </section>
+
+    <section class="section wrap" id="plugins" aria-labelledby="plugins-title">
+      <header class="section-head">
+        <p class="eyebrow">Plugins</p>
+        <h2 id="plugins-title">5 个插件，各解决一件小事</h2>
+        <p class="section-lead">每个标题链接到对应的 README，那里有功能说明、限制和配置。当前在 DSH 0.3.0-rc.4 上验证。</p>
+      </header>
+      <div class="plugin-grid">
+        <article class="plugin-card">
+          <span class="plugin-index" aria-hidden="true">01</span>
+          <div class="plugin-head">
+            <img class="plugin-icon" src="icons/attention-notify.svg" alt="" width="48" height="48">
+            <div>
+              <h3><a href="https://github.com/Y2ggg/dsh-plugins/blob/main/attention-notify/README.md">任务提醒</a></h3>
+              <p class="plugin-name"><code>@william-yang/dsh-attention-notify</code></p>
+            </div>
+          </div>
+          <p class="plugin-description">回合完成、出错、等待审批或等待回答时提醒你；窗口最小化或页面关掉后走系统通知通道。</p>
+          <div class="plugin-footer">
+            <p class="plugin-meta">
+              <span>v1.0.0</span>
+              <span>DSH ^0.3.0-rc.4</span>
+            </p>
+            <div class="plugin-install">
+              <code>dsh plugin --profile &lt;profile&gt; add @william-yang/dsh-attention-notify</code>
+              <button class="copy-button" type="button" data-copy="dsh plugin --profile &lt;profile&gt; add @william-yang/dsh-attention-notify" aria-label="复制「任务提醒」的安装命令">复制</button>
+            </div>
+            <p class="plugin-links">
+              <a href="https://github.com/Y2ggg/dsh-plugins/blob/main/attention-notify/README.md">说明文档</a>
+              <a href="https://github.com/Y2ggg/dsh-plugins/tree/main/attention-notify">源码目录</a>
+              <a href="https://www.npmjs.com/package/@william-yang/dsh-attention-notify">npm</a>
+            </p>
+          </div>
+        </article>
+        <article class="plugin-card">
+          <span class="plugin-index" aria-hidden="true">02</span>
+          <div class="plugin-head">
+            <img class="plugin-icon" src="icons/session-deleter.svg" alt="" width="48" height="48">
+            <div>
+              <h3><a href="https://github.com/Y2ggg/dsh-plugins/blob/main/session-deleter/README.md">会话删除器</a></h3>
+              <p class="plugin-name"><code>@william-yang/dsh-session-deleter</code></p>
+            </div>
+          </div>
+          <p class="plugin-description">在侧边栏每个会话的「⋯」菜单里增加「删除会话」，可永久移除该会话的本地日志。</p>
+          <div class="plugin-footer">
+            <p class="plugin-meta">
+              <span>v1.0.0</span>
+              <span>DSH ^0.3.0-rc.4</span>
+            </p>
+            <div class="plugin-install">
+              <code>dsh plugin --profile &lt;profile&gt; add @william-yang/dsh-session-deleter</code>
+              <button class="copy-button" type="button" data-copy="dsh plugin --profile &lt;profile&gt; add @william-yang/dsh-session-deleter" aria-label="复制「会话删除器」的安装命令">复制</button>
+            </div>
+            <p class="plugin-links">
+              <a href="https://github.com/Y2ggg/dsh-plugins/blob/main/session-deleter/README.md">说明文档</a>
+              <a href="https://github.com/Y2ggg/dsh-plugins/tree/main/session-deleter">源码目录</a>
+              <a href="https://www.npmjs.com/package/@william-yang/dsh-session-deleter">npm</a>
+            </p>
+          </div>
+        </article>
+        <article class="plugin-card">
+          <span class="plugin-index" aria-hidden="true">03</span>
+          <div class="plugin-head">
+            <img class="plugin-icon" src="icons/session-search.svg" alt="" width="48" height="48">
+            <div>
+              <h3><a href="https://github.com/Y2ggg/dsh-plugins/blob/main/session-search/README.md">会话内容搜索</a></h3>
+              <p class="plugin-name"><code>@william-yang/dsh-session-search</code></p>
+            </div>
+          </div>
+          <p class="plugin-description">在输入框左侧新增搜索按钮，按 Ctrl/Cmd+F 也能打开：搜索当前会话的完整日志（提问、回答，以及可选的思考、工具调用与结果），不只看已加载的那一段；选中结果会跳转到对应轮次并高亮，找不到时明确提示。同时给 Agent 提供 session_content_search 工具，可回看超出上下文窗口的早期内容。</p>
+          <div class="plugin-footer">
+            <p class="plugin-meta">
+              <span>v1.0.0</span>
+              <span>DSH ^0.3.0-rc.4</span>
+            </p>
+            <div class="plugin-install">
+              <code>dsh plugin --profile &lt;profile&gt; add @william-yang/dsh-session-search</code>
+              <button class="copy-button" type="button" data-copy="dsh plugin --profile &lt;profile&gt; add @william-yang/dsh-session-search" aria-label="复制「会话内容搜索」的安装命令">复制</button>
+            </div>
+            <p class="plugin-links">
+              <a href="https://github.com/Y2ggg/dsh-plugins/blob/main/session-search/README.md">说明文档</a>
+              <a href="https://github.com/Y2ggg/dsh-plugins/tree/main/session-search">源码目录</a>
+              <a href="https://www.npmjs.com/package/@william-yang/dsh-session-search">npm</a>
+            </p>
+          </div>
+        </article>
+        <article class="plugin-card">
+          <span class="plugin-index" aria-hidden="true">04</span>
+          <div class="plugin-head">
+            <img class="plugin-icon" src="icons/token-cost.svg" alt="" width="48" height="48">
+            <div>
+              <h3><a href="https://github.com/Y2ggg/dsh-plugins/blob/main/token-cost/README.md">Token 费用</a></h3>
+              <p class="plugin-name"><code>@william-yang/dsh-token-cost</code></p>
+            </div>
+          </div>
+          <p class="plugin-description">在每轮回答和整个会话的 token 用量旁显示金额：按模型目录单价计算美元费用，再按每周自动更新的 USD→CNY 汇率折算成人民币，点击可查看输入、缓存、输出各档明细。</p>
+          <div class="plugin-footer">
+            <p class="plugin-meta">
+              <span>v1.1.0</span>
+              <span>DSH ^0.3.0-rc.4</span>
+            </p>
+            <div class="plugin-install">
+              <code>dsh plugin --profile &lt;profile&gt; add @william-yang/dsh-token-cost</code>
+              <button class="copy-button" type="button" data-copy="dsh plugin --profile &lt;profile&gt; add @william-yang/dsh-token-cost" aria-label="复制「Token 费用」的安装命令">复制</button>
+            </div>
+            <p class="plugin-links">
+              <a href="https://github.com/Y2ggg/dsh-plugins/blob/main/token-cost/README.md">说明文档</a>
+              <a href="https://github.com/Y2ggg/dsh-plugins/tree/main/token-cost">源码目录</a>
+              <a href="https://www.npmjs.com/package/@william-yang/dsh-token-cost">npm</a>
+            </p>
+          </div>
+        </article>
+        <article class="plugin-card">
+          <span class="plugin-index" aria-hidden="true">05</span>
+          <div class="plugin-head">
+            <img class="plugin-icon" src="icons/workspace-status.svg" alt="" width="48" height="48">
+            <div>
+              <h3><a href="https://github.com/Y2ggg/dsh-plugins/blob/main/workspace-status/README.md">工作区状态栏</a></h3>
+              <p class="plugin-name"><code>@william-yang/dsh-workspace-status</code></p>
+            </div>
+          </div>
+          <p class="plugin-description">在窗口底部加入一条工作区状态栏，显示哪些工作区有会话正在运行、等待你处理（审批、回答或确认计划），或已完成未读；工作区折叠或侧边栏收起时仍然可见。工作区只有一个活跃会话时点击直接进入，有多个时弹窗列出它的活跃会话。从状态栏或通知进入会话时，左侧工作区会展开并定位到会话；会话标题旁也会显示工作区名称。</p>
+          <div class="plugin-footer">
+            <p class="plugin-meta">
+              <span>v1.0.0</span>
+              <span>DSH ^0.3.0-rc.4</span>
+            </p>
+            <div class="plugin-install">
+              <code>dsh plugin --profile &lt;profile&gt; add @william-yang/dsh-workspace-status</code>
+              <button class="copy-button" type="button" data-copy="dsh plugin --profile &lt;profile&gt; add @william-yang/dsh-workspace-status" aria-label="复制「工作区状态栏」的安装命令">复制</button>
+            </div>
+            <p class="plugin-links">
+              <a href="https://github.com/Y2ggg/dsh-plugins/blob/main/workspace-status/README.md">说明文档</a>
+              <a href="https://github.com/Y2ggg/dsh-plugins/tree/main/workspace-status">源码目录</a>
+              <a href="https://www.npmjs.com/package/@william-yang/dsh-workspace-status">npm</a>
+            </p>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <section class="section wrap" id="install" aria-labelledby="install-title">
+      <header class="section-head">
+        <p class="eyebrow">Install</p>
+        <h2 id="install-title">从 npm 安装一个插件</h2>
+      </header>
+      <div class="panel">
+        <p>在装有 <code>dsh</code> CLI 的终端里运行下面的命令，把 <code>&lt;profile&gt;</code> 换成你的 profile 名。每张插件卡片上也都能复制各自的命令。</p>
+        <div class="code-row">
+          <code>dsh plugin --profile &lt;profile&gt; add @william-yang/dsh-attention-notify</code>
+          <button class="copy-button" type="button" data-copy="dsh plugin --profile &lt;profile&gt; add @william-yang/dsh-attention-notify" aria-label="复制安装命令示例">复制</button>
+        </div>
+        <p class="fineprint">也可以让 DSH 中的 Agent 通过 <code>plugin_manager</code> 安装这个包。装完后按对应 README 的说明重启 DSH 或刷新页面。</p>
+      </div>
+    </section>
+
+    <section class="section wrap" id="index" aria-labelledby="index-title">
+      <header class="section-head">
+        <p class="eyebrow">Plugin index</p>
+        <h2 id="index-title">在 DSH 里发现并安装</h2>
+      </header>
+      <div class="panel">
+        <ol class="index-steps">
+          <li>在 DSH 的 <strong>插件 → 实验性插件</strong> 中开启 <strong>自定义插件索引</strong>。</li>
+          <li>在 <strong>发现 → 添加索引源</strong> 中填入下面的地址。</li>
+        </ol>
+        <div class="code-row">
+          <code>https://y2ggg.github.io/dsh-plugins/index.json</code>
+          <button class="copy-button" type="button" data-copy="https://y2ggg.github.io/dsh-plugins/index.json" aria-label="复制插件索引地址">复制</button>
+        </div>
+        <p class="fineprint">索引是机器可读的 JSON，页面上的插件卡片也由它生成；<a href="index.json">直接查看 index.json</a>。</p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap footer-inner">
+      <p>由 <a href="https://github.com/Y2ggg">william-yang</a> 维护 · <a href="https://github.com/Y2ggg/dsh-plugins/blob/main/LICENSE">MIT 许可证</a></p>
+      <nav class="footer-nav" aria-label="页脚导航">
+        <a href="https://github.com/Y2ggg/dsh-plugins">GitHub</a>
+        <a href="index.json">index.json</a>
+      </nav>
+    </div>
+  </footer>
+
+  <p id="copy-status" class="sr-only" role="status" aria-live="polite"></p>
+
+  <script>
+    (() => {
+      const status = document.getElementById('copy-status')
+      const labels = new WeakMap()
+      const timers = new WeakMap()
+
+      const writeClipboard = async (text) => {
+        if (navigator.clipboard && window.isSecureContext) {
+          try {
+            await navigator.clipboard.writeText(text)
+            return true
+          } catch (error) {
+            // Fall through to the selection-based fallback.
+          }
+        }
+        const area = document.createElement('textarea')
+        area.value = text
+        area.setAttribute('readonly', '')
+        area.style.position = 'fixed'
+        area.style.top = '0'
+        area.style.opacity = '0'
+        document.body.append(area)
+        area.select()
+        let copied = false
+        try {
+          copied = document.execCommand('copy')
+        } catch (error) {
+          copied = false
+        }
+        area.remove()
+        return copied
+      }
+
+      for (const button of document.querySelectorAll('button[data-copy]')) {
+        labels.set(button, button.textContent)
+        button.addEventListener('click', async () => {
+          const copied = await writeClipboard(button.dataset.copy)
+          button.textContent = copied ? '已复制' : '复制失败'
+          button.dataset.state = copied ? 'copied' : 'failed'
+          if (status) {
+            status.textContent = copied ? '已复制到剪贴板' : '复制失败，请手动选择文本复制'
+          }
+          window.clearTimeout(timers.get(button))
+          timers.set(
+            button,
+            window.setTimeout(() => {
+              button.textContent = labels.get(button)
+              delete button.dataset.state
+            }, 1800),
+          )
+        })
+      }
+    })()
+  </script>
+</body>
+</html>

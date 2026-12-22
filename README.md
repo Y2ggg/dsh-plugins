@@ -2,6 +2,8 @@
 
 由 [william-yang](https://github.com/Y2ggg) 维护的 DeepSeek Harness（DSH）插件。
 
+项目主页：<https://y2ggg.github.io/dsh-plugins/>
+
 | 插件 | 功能 | npm |
 | --- | --- | --- |
 | [attention-notify](./attention-notify/README.md) | 任务完成、出错或等待你处理时提醒 | [@william-yang/dsh-attention-notify](https://www.npmjs.com/package/@william-yang/dsh-attention-notify) |
@@ -20,13 +22,16 @@ dsh plugin --profile <profile> add @william-yang/dsh-session-search
 
 把包名换成上表中的其他名称即可安装对应插件。也可以让 DSH 中的 Agent 通过 `plugin_manager` 安装这个包。
 
-## 插件索引
+## 项目主页与插件索引
 
-插件索引地址：
+项目主页是一份单页的插件目录，插件索引则是一份机器可读的 JSON：
 
-<https://y2ggg.github.io/dsh-plugins/index.json>
+- 项目主页：<https://y2ggg.github.io/dsh-plugins/>
+- 插件索引：<https://y2ggg.github.io/dsh-plugins/index.json>
 
-在 DSH 的 **插件 → 实验性插件** 中开启 **自定义插件索引**，然后在 **发现 → 添加索引源** 中填入上面的地址，就可以浏览和安装这些插件。插件索引的生成脚本是 [`scripts/build-plugin-index.mjs`](./scripts/build-plugin-index.mjs)；发布新版本后运行 `pnpm run build:index` 更新索引和图标。
+在 DSH 的 **插件 → 实验性插件** 中开启 **自定义插件索引**，然后在 **发现 → 添加索引源** 中填入上面的索引地址，就可以浏览和安装这些插件。
+
+主页由 [`scripts/build-plugin-site.mjs`](./scripts/build-plugin-site.mjs) 从 [`docs/index.json`](./docs/index.json) 生成。发布新版本后运行 `pnpm run build:index`，会一起更新索引、图标和主页；只改主页模板或样式后，也可以运行 `pnpm run build:site` 单独重建 `docs/index.html`。
 
 这些插件面向 DSH 0.3.x，当前在 0.3.0-rc.4 上验证。各插件的功能、限制和安装说明见上表中的链接。
 
