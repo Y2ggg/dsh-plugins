@@ -106,8 +106,8 @@
         "zh": "Token 费用"
       },
       "description": {
-        "en": "Shows money beside token usage, both for each turn and for the whole session: USD catalog prices converted to CNY at a rate refreshed weekly, with a click-open breakdown of input, cache, and output buckets.",
-        "zh": "在每轮回答和整个会话的 token 用量旁显示金额：按模型目录单价计算美元费用，再按每周自动更新的 USD→CNY 汇率折算成人民币，点击可查看输入、缓存、输出各档明细。"
+        "en": "Shows money beside token usage, both for each turn and for the whole session: fetches vendor prices from models.dev for the models configured in DSH and converts USD to CNY at a rate refreshed weekly, with a click-open breakdown.",
+        "zh": "在每轮回答和整个会话的 token 用量旁显示金额：根据 DSH 已配置的模型从 models.dev 自动获取厂商公开单价，再按每周自动更新的 USD→CNY 汇率折算成人民币，点击可查看输入、缓存、输出各档明细。"
       },
       "icon": "icons/token-cost.svg",
       "author": "william-yang",
@@ -118,8 +118,8 @@
       },
       "versions": [
         {
-          "version": "1.1.0",
-          "publishTimestamp": 1797924639,
+          "version": "1.2.0",
+          "publishTimestamp": 1797990042,
           "source": {
             "type": "npm"
           },
