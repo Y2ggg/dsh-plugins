@@ -28,13 +28,13 @@
       },
       "versions": [
         {
-          "version": "1.0.0",
-          "publishTimestamp": 1797924380,
+          "version": "1.0.1",
+          "publishTimestamp": 1798445891,
           "source": {
             "type": "npm"
           },
           "engines": {
-            "dsh": "^0.3.0-rc.4"
+            "dsh": "^0.4.0-rc.1"
           }
         }
       ]
@@ -46,8 +46,8 @@
         "zh": "会话删除器"
       },
       "description": {
-        "en": "Adds a permanent Delete session action to the menu of every conversation in the sidebar.",
-        "zh": "在侧边栏每个会话的「⋯」菜单里增加「删除会话」，可永久移除该会话的本地日志。"
+        "en": "Adds a permanent Delete session action to the menu of every conversation in the sidebar, removing the session and the conversations it created.",
+        "zh": "在侧边栏每个会话的「⋯」菜单里增加「删除会话」，可永久移除该会话及其派生子会话的本地记录。"
       },
       "icon": "icons/session-deleter.svg",
       "author": "william-yang",
@@ -58,13 +58,13 @@
       },
       "versions": [
         {
-          "version": "1.0.0",
-          "publishTimestamp": 1797924442,
+          "version": "1.1.0",
+          "publishTimestamp": 1798446396,
           "source": {
             "type": "npm"
           },
           "engines": {
-            "dsh": "^0.3.0-rc.4"
+            "dsh": "^0.4.0-rc.1"
           }
         }
       ]
@@ -88,13 +88,13 @@
       },
       "versions": [
         {
-          "version": "1.0.0",
-          "publishTimestamp": 1797924499,
+          "version": "1.0.1",
+          "publishTimestamp": 1798446479,
           "source": {
             "type": "npm"
           },
           "engines": {
-            "dsh": "^0.3.0-rc.4"
+            "dsh": "^0.4.0-rc.1"
           }
         }
       ]
@@ -148,13 +148,13 @@
       },
       "versions": [
         {
-          "version": "1.0.0",
-          "publishTimestamp": 1797924472,
+          "version": "1.0.1",
+          "publishTimestamp": 1798446179,
           "source": {
             "type": "npm"
           },
           "engines": {
-            "dsh": "^0.3.0-rc.4"
+            "dsh": "^0.4.0-rc.1"
           }
         }
       ]
