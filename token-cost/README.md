@@ -16,10 +16,10 @@
 费用(CNY) = 费用(USD) × 汇率
 ```
 
-- 数据来自 Host 的 `tokenCostUsage` 会话投影：按 `assistant/message` / `assistant/attempt` 事件中提供方上报的 usage，按「提供方 + 模型」分别记账；同一步骤的重复上报做替换而不是累加。每轮、每模型都是精确归属，不按当前模型猜。
-- 失败的请求尝试（`assistant/attempt`）也计入，因为提供方已经计费。
+- 数据来自 Host 的 `tokenCostUsage` 会话投影：按 `assistant/message` / `assistant/attempt` 事件中提供方上报的 usage，按「提供方 + 模型」分别记账。与 DSH 0.4 自带的 `tokenUsage` 投影同口径：同一未结束尝试内的重复 usage 样本按最后一次替换，带 `finish` 的失败尝试或 `llm/retry-started` 会关闭替换槽位，之后同一轮步骤的尝试继续累加。每轮、每模型都是精确归属，不按当前模型猜。
+- 失败的请求尝试（`assistant/attempt`）也计入，因为提供方已经计费；0.4 的 `tokenCostUsage` 投影状态版本为 3，旧版本会从会话日志重新折叠。
 - 子 agent 的 token 记在子会话自己的日志里，不计入父轮次；在子会话界面里看它自己的金额。
-- 投影总量与 DSH 自带的 `tokenUsage` 投影逐档一致（开发时已核对）。
+- 投影总量与 DSH 自带的 `tokenUsage` 投影逐档一致（已在 0.4.0-rc.1 上核对）。
 
 ## 按 DSH 已配置模型自动获取单价
 
@@ -72,7 +72,7 @@ ELECTRON_RUN_AS_NODE=1 "$DSH_NODE_EXECUTABLE" scripts/generate-prices.mjs
 | `index.js` | Host：注册 `tokenCostUsage` 会话投影，读取 DSH 模型列表并取 models.dev 价目，提供 `GET /api/token-cost/config`（价目表 + 汇率），每周刷新汇率 |
 | `pricing.js` | 价目查询：models.dev 归一化、厂商匹配、后缀别名、在线价覆盖与出处 |
 | `client.js` | 浏览器：两个金额胶囊与明细弹层，每 5 分钟重读 Host 配置 |
-| `prices.json` | 生成的离线价目表（172 个模型），Host 读取的兜底文件 |
+| `prices.json` | 生成的离线价目表（182 个模型），Host 读取的兜底文件 |
 | `prices.overrides.json` | 手工维护的官方价，合并时覆盖目录同名条目 |
 | `scripts/generate-prices.mjs` | 从随附 pi-ai 目录 + overrides 重新生成 `prices.json` |
 | `test/` | 价目匹配单元测试和 Host 路由集成测试（`npm test`） |
@@ -87,4 +87,4 @@ dsh plugin --profile <profile> add @william-yang/dsh-token-cost
 
 ## 兼容性
 
-支持 DSH 0.3.x（开发时在 0.3.0-rc.4 上验证）。若 Host 日志出现 `token-cost:` 前缀的告警，通常是投影注册或价目表读取失败；客户端会退回内置价目表和默认汇率，仍可显示主要模型的金额。
+支持 DSH 0.4.x（在 0.4.0-rc.1 上验证）；DSH 0.3.x 请使用 1.2.0。若 Host 日志出现 `token-cost:` 前缀的告警，通常是投影注册或价目表读取失败；客户端会退回内置价目表和默认汇率，仍可显示主要模型的金额。

@@ -380,6 +380,25 @@ function lastStreamUsage(stream) {
 }
 
 /**
+ * Whether a settled attempt reached its terminal finish chunk.
+ *
+ * Since DSH 0.4 a finished `assistant/attempt` closes the replacement slot:
+ * the step's next attempt adds to the total instead of replacing it. Without
+ * this check a failed attempt followed by another settlement would lose the
+ * first attempt's provider-reported usage.
+ * @param stream - compact assistant stream.
+ * @returns whether the last raw chunk of this type is present.
+ */
+function hasStreamFinish(stream) {
+  if (!Array.isArray(stream)) return false
+  for (let index = stream.length - 1; index >= 0; index -= 1) {
+    const record = stream[index]
+    if (record?.type === 'chunk' && record.chunk?.type === 'finish') return true
+  }
+  return false
+}
+
+/**
  * Detach the four disjoint billing buckets of one provider usage sample.
  * @param usage - provider-reported usage.
  * @returns bucket counts.
@@ -546,17 +565,15 @@ function applyFold(state, event) {
   const messageId = data.message?.id
   if (typeof messageId === 'string' && messageId !== '') turns = setTurnMessage(turns, turn, messageId)
 
+  const nextLast = event.type === 'assistant/attempt' && hasStreamFinish(data.stream)
+    ? null
+    : { turn, step, provider: route.provider, model: route.model, ...buckets }
+
   return {
     routes,
     turns,
     header: state.header,
-    last: {
-      turn,
-      step,
-      provider: route.provider,
-      model: route.model,
-      ...buckets,
-    },
+    last: nextLast,
   }
 }
 
@@ -661,10 +678,11 @@ const stateSchema = { parse: parseState, safeParse: safeParseWith(parseState) }
 const viewSchema = { parse: value => value, safeParse: value => ({ success: true, data: value }) }
 
 /** The `tokenCostUsage` Session projection unit. */
-const tokenCostProjection = {
+export const tokenCostProjection = {
   key: 'tokenCostUsage',
-  // v2 moved the closing-message index inside each Turn; v1 checkpoints are discarded.
-  stateVersion: 2,
+  // v3 adopts DSH 0.4's finished-attempt replacement semantics. Older checkpoints
+  // are discarded and recomputed from the durable Session log.
+  stateVersion: 3,
   stateSchema,
   init: () => ({ routes: {}, turns: {}, header: null, last: null }),
   apply: applyFold,
