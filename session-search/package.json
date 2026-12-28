@@ -1,11 +1,14 @@
 {
   "name": "@william-yang/dsh-session-search",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "type": "module",
   "description": "Searches the current conversation's complete log and jumps to the matching message.",
   "license": "MIT",
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  },
   "engines": {
-    "dsh": "^0.3.0-rc.4"
+    "dsh": "^0.4.0-rc.1"
   },
   "publishConfig": {
     "access": "public",

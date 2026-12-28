@@ -35,6 +35,8 @@ Client 一半（`client.js`）：
 - 面板通过 `createPortal` 挂到 `document.body`，用主题 token 取色，中英文文案走 `ctx.locale`；
 - 跳转用 `ctx.sessions.binding(sessionId).session.loadThrough(seq)` 翻页，再按 `data-chat-node-key` / `data-chat-turn` 定位 Chat 行；这是目前唯一定位到消息的稳定锚点，因此依赖 Chat 行现有的 DOM 属性。
 
+> **与 DSH 0.4 自带搜索的关系**：DSH 0.4 新增了 `ctx.sessionSearch` 提供方，侧边栏的跨会话搜索和实验性 `session_search` 工具改由它承担。本插件面向**当前会话**，需要逐条结果的轮次、角色与跳转锚点，并要覆盖工具结果（0.4 的索引默认不索引工具结果）、注入上下文、轮次错误与待办，因此仍通过 `ctx.sessionQuery.readSession()` 读取整份日志。两者可以同时使用：跨会话找历史用侧边栏搜索，在当前会话里找并跳转用本插件。
+
 ## 安全边界
 
 - `POST /api/session-search/query` 只接受 POST，要求自定义请求头 `x-session-search: 1`；带 `Origin` 时要求与本机服务同源（loopback 的 `localhost` / `127.0.0.1` 视为同一来源）；请求体必须是 JSON，超过 64 KiB 或无法解析时直接拒绝。
@@ -72,6 +74,11 @@ dsh plugin --profile <profile> add @william-yang/dsh-session-search
 
 也可以让 DSH 中的 Agent 通过 `plugin_manager` 安装这个包。
 
+## 兼容性
+
+- 1.0.1 起适配 DSH 0.4.x（`engines.dsh` 为 `^0.4.0-rc.1`），已在 0.4.0-rc.1 上验证。
+- DSH 0.3.x 请继续使用 1.0.0。
+
 ## 验证清单
 
 1. 安装后新开/切换一个会话，输入框左侧出现放大镜按钮；
@@ -81,6 +88,17 @@ dsh plugin --profile <profile> add @william-yang/dsh-session-search
 5. 「全部」范围下能搜到工具输出里的文字；
 6. 让 Agent 调用 `session_content_search`，返回本会话的匹配片段。
 
+## 开发时验证记录
+
+已验证（DSH 0.4.0-rc.1）：
+
+- Host：`session_content_search` 已注册并可调用；在当前会话上分别用 `conversation` 与 `all` 范围查询，返回轮次、角色、时间与片段（`all` 命中思考、工具调用与工具结果），且正确排除自身调用；
+- Host：`search.js` 可直接在 0.4.0-rc.1 的会话日志（`session.v4.jsonl.zstd`，2776 个事件）上运行并返回命中，事件抽取兼容 0.4 的事件结构；
+- Client：`conversation.input.left` 槽位中 `session-search.trigger` 注册存在，且 Inspect 报告 `active: true`；
+- 离线用例（`npm test`，14 项）：两种范围的文本抽取、多词 AND、大小写与 CJK 子串、正则字符按字面处理、空白折叠后的片段定位、最新在前与同事件内顺序、limit/total/truncated、工具自排除、轮次归属、查询与 scope 校验、limit 钳制。
+
+未在 0.4.0-rc.1 上重新实测：搜索面板与 Ctrl/Cmd+F 的实际渲染、结果点击后的翻页定位与黄色关键字高亮（验证时 DSH 窗口正被使用，未接管界面）；带登录 Cookie 的页面内路由调用（0.4 的 WebServer 鉴权层对未登录的 `curl` 返回 401；路由与 0.3 相同，页面内的同源 `fetch` 会携带 Cookie）。若面板异常，先看页面控制台是否有 `session-search:` 前缀的错误。
+
 ## 结构
 
 | 文件 | 作用 |
@@ -88,5 +106,6 @@ dsh plugin --profile <profile> add @william-yang/dsh-session-search
 | `index.js` | Host：路由与工具注册、请求校验、错误映射。 |
 | `search.js` | Host：日志文本抽取与匹配（可独立测试）。 |
 | `client.js` | 浏览器：搜索按钮、面板、结果跳转。 |
+| `test/search.test.mjs` | Host 搜索语义的离线用例（`npm test`）。 |
 | `locale/*.json` | 插件标题与说明（中/英）。 |
 | `icon.svg` | 插件图标。 |
