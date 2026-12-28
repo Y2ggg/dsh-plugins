@@ -3,8 +3,8 @@
 DSH 的任务提醒插件：回合完成、出错、等待审批、等待回答时提醒你。
 
 - 优先用 DSH 页面自己发通知——通知中心里归属 **DeepSeek Harness**，点击还能切回对应会话。
-- 页面断开或 10 秒没取走时，Host 用系统通道补发（macOS `osascript`，Linux `notify-send`），窗口最小化、页面关掉也不会漏。
-- 只监听 DSH 已有的 Host 事件（`session/event`、`agent/error`、`approval/request`、`user-questions/request`、`subagent/end`），不改会话日志，不注册工具。
+- 页面不在了（渲染进程崩溃、Web 版关掉标签页）或 10 秒没取走时，默认静默丢弃；显式打开 `fallback: system`（或 `channel: host`）才会改用系统通道（macOS `osascript`，Linux `notify-send`）。
+- 只监听 DSH 已有的 Host 事件（`session/event`、`approval/request`、`user-questions/request`、`subagent/end`），不改会话日志，不注册工具。
 - 没有网络出口、没有安装脚本。除 `osascript`/`notify-send` 外不执行任何命令。
 
 ## 安装
@@ -17,6 +17,11 @@ dsh plugin --profile <profile> add @william-yang/dsh-attention-notify
 
 也可以让 DSH 中的 Agent 通过 `plugin_manager` 安装这个包。装完重启 DSH（Host 与页面两半都要换新模块）。
 
+## 兼容性
+
+- 1.0.1 起适配 DSH 0.4.x（`engines.dsh` 为 `^0.4.0-rc.1`），已在 0.4.0-rc.1 上验证。
+- DSH 0.3.x 请继续使用 1.0.0。
+
 ## 设置页
 
 装好后 **设置 → 任务提醒** 有一页开关，改动立刻生效（存在 `~/.dsh/storages/attention-notify.json`，不用重启、不用改配置文件）：
@@ -24,7 +29,7 @@ dsh plugin --profile <profile> add @william-yang/dsh-attention-notify
 | 分组 | 项 |
 |---|---|
 | 提醒哪些事件 | 启用提醒 / 回合完成 / 出错 / 等待你操作 / 子代理结束 |
-| 如何打扰 | 前台时不打扰 / 只用系统通知 |
+| 如何打扰 | 前台时不打扰 / 只用系统通知 / 页面不在了时用系统通知 |
 | 静音时段 | 开始、结束（留空不启用，跨午夜支持） |
 | 自检 | 发送一条测试通知 |
 
@@ -51,7 +56,8 @@ dsh plugin --profile <profile> add @william-yang/dsh-attention-notify
 |---|---|---|
 | `enabled` | `true` | 总开关 |
 | `language` | `zh` | 通知文案语言：`zh` / `en` |
-| `channel` | `auto` | `auto` = 页面连着用页面通知，否则系统通知；`host` = 始终系统通知 |
+| `channel` | `auto` | `auto` = 页面连着用页面通知；`host` = 始终系统通知 |
+| `fallback` | `off` | 页面不在了时怎么办：`off` = 静默丢弃（默认）；`system` = 改走系统通知（macOS 上归属“脚本编辑器”） |
 | `titlePrefix` | `DSH` | 标题前缀，最终形如「DSH · 会话标题」 |
 | `includeSubagents` | `false` | 子代理会话自己的回合结束是否也提醒 |
 | `suppressWhenFocused` | `true` | 你正看着页面时不提醒 |
@@ -65,16 +71,14 @@ dsh plugin --profile <profile> add @william-yang/dsh-attention-notify
 
 ## 自检
 
-```sh
-curl -s http://127.0.0.1:49224/api/attention-notify/test
-```
+在 **设置 → 任务提醒** 里点「发送」。它会真的发一条通知，底部的状态行同时显示当前通道（`页面通知` / `系统通知` / `无` / `提醒已关闭`）和页面心跳状态。
 
-响应里的 `channel` 说明当前会走哪条通道（`page` / `host`）；`pageReady` 表示页面通道是否可用，`watching` 表示你是否被判定为正看着页面。它会真的发一条通知。
+DSH 0.4 起 WebServer 路由默认要求登录态，直接 `curl http://127.0.0.1:49224/api/attention-notify/test` 会得到 401；命令行自检需要带上当前会话的 Cookie。
 
 ## 验证清单
 
 1. 装完重启 DSH，跑一个 3 秒以上的回合并切到别的应用 → 通知应归属于 DeepSeek Harness。
-2. 最小化 DSH 窗口再跑一个回合 → 仍应收到（页面通道，必要时 10 秒后系统通道补发）。
+2. 最小化 DSH 窗口再跑一个回合 → 仍应收到（页面通道）。
 3. 点通知 → 回到 DSH 并切到那条会话。
 4. 让模型问你一个问题并切走 → 应收到「等待回答」。
 5. 同一个短回合连跑两次 → 15 秒节流内不应重复提醒。

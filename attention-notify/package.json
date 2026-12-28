@@ -1,11 +1,11 @@
 {
   "name": "@william-yang/dsh-attention-notify",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "type": "module",
   "description": "Reminds you when a turn finishes, needs approval, or asks you a question — even after you leave the window.",
   "license": "MIT",
   "engines": {
-    "dsh": "^0.3.0-rc.4"
+    "dsh": "^0.4.0-rc.1"
   },
   "publishConfig": {
     "access": "public",
