@@ -95,9 +95,13 @@ dsh plugin --profile <profile> add @william-yang/dsh-session-search
 - Host：`session_content_search` 已注册并可调用；在当前会话上分别用 `conversation` 与 `all` 范围查询，返回轮次、角色、时间与片段（`all` 命中思考、工具调用与工具结果），且正确排除自身调用；
 - Host：`search.js` 可直接在 0.4.0-rc.1 的会话日志（`session.v4.jsonl.zstd`，2776 个事件）上运行并返回命中，事件抽取兼容 0.4 的事件结构；
 - Client：`conversation.input.left` 槽位中 `session-search.trigger` 注册存在，且 Inspect 报告 `active: true`；
+- Client（界面实测）：点击输入框左侧的搜索按钮，或在会话里按 ⌘F/Ctrl+F，都能打开搜索面板，搜索框自动聚焦；
+- Client：「对话」范围搜索 `session-search` 得到 5 条结果；切到「全部」后为 121 条匹配，界面显示最近 100 条，包含思考、工具调用与工具结果；
+- Client：点击结果后浮层关闭并跳到第 3 轮，出现「已跳到第 3 轮」提示；目标行有品牌色描边，命中词用 CSS Custom Highlight 标黄；约 6 秒后描边与高亮消失；
+- 鉴权：已登录页面中发出的 `POST /api/session-search/query` 返回 200；
 - 离线用例（`npm test`，14 项）：两种范围的文本抽取、多词 AND、大小写与 CJK 子串、正则字符按字面处理、空白折叠后的片段定位、最新在前与同事件内顺序、limit/total/truncated、工具自排除、轮次归属、查询与 scope 校验、limit 钳制。
 
-未在 0.4.0-rc.1 上重新实测：搜索面板与 Ctrl/Cmd+F 的实际渲染、结果点击后的翻页定位与黄色关键字高亮（验证时 DSH 窗口正被使用，未接管界面）；带登录 Cookie 的页面内路由调用（0.4 的 WebServer 鉴权层对未登录的 `curl` 返回 401；路由与 0.3 相同，页面内的同源 `fetch` 会携带 Cookie）。若面板异常，先看页面控制台是否有 `session-search:` 前缀的错误。
+仍未在 0.4.0-rc.1 上单独实测：需要向前翻页的老历史定位与滚动居中（本次结果都在已加载历史内），以及输入法组词保护、失败重试等交互。若面板异常，先看页面控制台是否有 `session-search:` 前缀的错误。
 
 ## 结构
 
