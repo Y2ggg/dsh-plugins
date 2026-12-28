@@ -1,22 +1,28 @@
 /**
  * Host half of `@william-yang/dsh-session-deleter`.
  *
- * The shipped session-persistence backend has no deletion API ("Nothing deletes
- * session files" — its README), and the shipped sidebar menu offers only
- * Archive. This plugin owns the one missing destructive operation:
+ * DSH 0.4 exposes permanent session deletion through
+ * `ctx.workspaceRegistry.deleteSession(sessionId)`: it stops and releases the
+ * deletion set (the session plus every subagent and side-conversation
+ * descendant), takes each member's cross-process write lock, removes stored
+ * history descendants-first, and clears the workspace, archive, and pin
+ * references. This plugin owns the two user surfaces over that operation:
  *
- * 1. one operation, `deleteSession()`, used by both callers below;
- * 2. a `session_delete` agent tool, so the model can honour "delete these old
+ * 1. a `session_delete` agent tool, so the model can honour "delete these old
  *    conversations";
- * 3. one exact same-origin route, `/api/session-deleter/delete`, which the
+ * 2. one exact same-origin route, `/api/session-deleter/delete`, which the
  *    Client half calls with `fetch`. Static client bundles cannot register a
- *    generated Typert Remote, so a narrow Host route is the supported bridge
- *    between the two halves.
+ *    generated Typert Remote, so a narrow Host route is the supported bridge.
  *
- * Nothing here is a general filesystem capability: the only path it ever
- * removes is `<persistence root>/<project key>/<encoded session id>`, after
- * that directory has been checked to be a session directory, and only while no
- * turn, subagent, job, or reminder still runs for the session.
+ * A session that is live in this Host is kept resident by the Web Session
+ * controller, so the registry refuses it at the write lock. That case falls
+ * back to the 1.0 file-level removal of the session directories (the open
+ * Agent keeps its already-unlinked log descriptor), and the workspace, pin,
+ * and archive references are cleared through the registry's public methods.
+ *
+ * Nothing here is a general filesystem capability: the only paths removed are
+ * session-owned directories under the configured persistence root that have
+ * been checked to be session directories.
  *
  * @module @william-yang/dsh-session-deleter
  */
@@ -34,6 +40,13 @@ const SESSION_LOG_FILE = /^session(?:\.v\d+)?\.jsonl(?:\.zstd)?$/
 const MAX_BODY_BYTES = 16 * 1024
 /** Upper bound on an acceptable session id (they are short in practice). */
 const MAX_SESSION_ID_LENGTH = 512
+/** How long the live-session fallback waits for a stopping Agent to go idle. */
+const IDLE_WAIT_MS = 2_000
+/** Registry failures that mean "this Session is live in this process". */
+const LIVE_RECOVERY_ERRORS = new Set([
+  'SessionAlreadyOwnedError',
+  'WorkspaceSessionReleaseTimeoutError',
+])
 
 /** A deletion failure with a stable code the callers report. */
 class DeleteError extends Error {
@@ -89,11 +102,13 @@ export function apply(ctx) {
 function createTool(ctx) {
   return {
     name: 'session_delete',
-    description: 'Permanently delete one stored conversation (session) from this computer. '
-      + 'The session log directory is removed, so the conversation, its history, and its '
-      + 'place in the sidebar are gone for good; archiving is the recoverable alternative. '
-      + 'A session with a running turn, running subagent, background job, or active reminder '
-      + 'is refused; an open but idle conversation can be deleted.',
+    description: 'Permanently delete one conversation (session) from this computer. '
+      + 'The stored history is removed, together with every subagent conversation and side '
+      + 'conversation it created, and its workspace membership, archive state, and pin are '
+      + 'cleared, so the conversation, its history, and its place in the sidebar are gone for '
+      + 'good; archiving is the recoverable alternative. Running work (a turn, subagent, job, '
+      + 'or reminder) is stopped first. A session that another process holds open, a subagent '
+      + 'session whose creator still exists, and a store whose backend cannot delete are refused.',
     parameters: {
       type: 'object',
       additionalProperties: false,
@@ -112,16 +127,17 @@ function createTool(ctx) {
         properties: {
           sessionId: { type: 'string' },
           removed: { type: 'boolean' },
-          freedBytes: { type: 'number' },
+          deletedSessionIds: { type: 'array', items: { type: 'string' } },
         },
         required: ['sessionId', 'removed'],
       },
       render(_args, value) {
-        const size = value.freedBytes === undefined ? '' : `, ${formatBytes(value.freedBytes)} freed`
+        const count = Array.isArray(value.deletedSessionIds) ? value.deletedSessionIds.length : 1
+        const extra = count > 1 ? ` (${count} sessions removed, including subagent and side conversations)` : ''
         return [{
           type: 'text',
           text: value.removed
-            ? `Deleted session ${value.sessionId} permanently${size}.`
+            ? `Deleted session ${value.sessionId} permanently${extra}.`
             : `Session ${value.sessionId} was not deleted.`,
         }]
       },
@@ -131,7 +147,7 @@ function createTool(ctx) {
       return {
         sessionId: result.sessionId,
         removed: true,
-        freedBytes: result.freedBytes,
+        deletedSessionIds: result.deletedSessionIds,
       }
     },
   }
@@ -141,53 +157,308 @@ function createTool(ctx) {
  * The single deletion operation shared by the tool and the route.
  * @param ctx - context providing `sessionPersistence` and the optional live registries.
  * @param rawSessionId - the id the caller asked to delete.
- * @returns the deleted session id, its directory, and the bytes it occupied.
+ * @returns the deleted session id and every deleted member, root first.
  * @throws {DeleteError} with a stable code for every refusal.
  */
 async function deleteSession(ctx, rawSessionId) {
   const sessionId = normalizeSessionId(rawSessionId)
+  const registry = ctx.get('workspaceRegistry')
 
+  if (registry !== undefined && typeof registry.deleteSession === 'function') {
+    try {
+      const deleted = await registry.deleteSession(sessionId)
+      const deletedSessionIds = deletionIds(deleted, sessionId)
+      announceRemoved(ctx, deletedSessionIds)
+      return { sessionId, removed: true, deletedSessionIds }
+    } catch (error) {
+      if (!isLocalLiveRecovery(ctx, sessionId, error)) throw mapRegistryError(error, sessionId)
+      // A session live in this process cannot be released by its Web owner in
+      // DSH 0.4.0-rc.1. Fall through to the file-level removal 1.0.0 used.
+    }
+  }
+
+  const deletedSessionIds = await deleteLiveSession(ctx, sessionId)
+  return { sessionId, removed: true, deletedSessionIds }
+}
+
+/**
+ * Whether a registry deletion failed only because the session remains live in
+ * this process — the one case the file-level fallback can still remove.
+ * @param ctx - context carrying the live registries.
+ * @param sessionId - the requested root.
+ * @param error - the registry failure.
+ * @returns whether to fall back to live-session removal.
+ */
+function isLocalLiveRecovery(ctx, sessionId, error) {
+  const name = error?.name
+  if (LIVE_RECOVERY_ERRORS.has(name)) return isLiveSession(ctx, sessionId)
+  if (name === 'WorkspaceSessionDeleteFailedError') {
+    const remaining = Array.isArray(error.remainingSessionIds) ? error.remainingSessionIds : []
+    return remaining.length > 0 && remaining.every((id) => isLiveSession(ctx, id))
+  }
+  return false
+}
+
+/**
+ * @param ctx - context carrying `sessions` and `agents` services, when mounted.
+ * @param sessionId - candidate id.
+ * @returns whether the session or its Agent is live in this process.
+ */
+function isLiveSession(ctx, sessionId) {
+  try {
+    if (ctx.get('sessions')?.get?.(sessionId) !== undefined) return true
+    if (ctx.get('agents')?.get?.(sessionId) !== undefined) return true
+  } catch {
+    // An absent or failing live registry cannot prove liveness.
+  }
+  return false
+}
+
+/**
+ * Map a failure from `workspaceRegistry.deleteSession` to the wire code.
+ * @param error - the thrown failure.
+ * @param sessionId - the requested root.
+ * @returns the normalized failure.
+ */
+function mapRegistryError(error, sessionId) {
+  const message = describe(error)
+  switch (error?.name) {
+    case 'WorkspaceUnknownSessionError':
+      return new DeleteError('session-not-found', message)
+    case 'WorkspaceSessionDeleteOriginError':
+      return new DeleteError('subagent-session', message, { sessionId })
+    case 'WorkspaceSessionDeleteUnsupportedError':
+      return new DeleteError('delete-unsupported', message, { sessionId })
+    case 'WorkspaceSessionReleaseTimeoutError':
+    case 'SessionAlreadyOwnedError':
+      return new DeleteError('session-in-use', message, { sessionId })
+    case 'WorkspaceSessionDeleteFailedError': {
+      const remainingSessionIds = Array.isArray(error.remainingSessionIds)
+        ? [...error.remainingSessionIds]
+        : []
+      return new DeleteError('delete-failed', message, { sessionId, remainingSessionIds })
+    }
+    default:
+      return new DeleteError('io-error', message, { sessionId })
+  }
+}
+
+/**
+ * The deletion set's ids, root first; tolerate a registry returning one id.
+ * @param deleted - the registry result.
+ * @param sessionId - the requested root.
+ * @returns the deleted ids.
+ */
+function deletionIds(deleted, sessionId) {
+  if (Array.isArray(deleted) && deleted.length > 0) {
+    return deleted.filter((id) => typeof id === 'string')
+  }
+  return [sessionId]
+}
+
+/**
+ * Announce every deleted member on the forwarded Host event clients already
+ * use for a disposed session.
+ * @param ctx - the plugin context.
+ * @param sessionIds - deleted members, root first.
+ */
+function announceRemoved(ctx, sessionIds) {
+  for (const sessionId of sessionIds) {
+    try {
+      ctx.emit('api-session/removed', sessionId)
+    } catch (error) {
+      console.warn('session-deleter: could not announce the session removal:', error)
+    }
+  }
+}
+
+/**
+ * The 1.0.0 delete path: remove the session's stored directories directly. It
+ * serves compositions without the Workspace registry and sessions whose live
+ * Agent the registry cannot release.
+ * @param ctx - context providing `sessionPersistence`.
+ * @param sessionId - the requested root.
+ * @returns every member id whose stored history is now gone, root first.
+ */
+async function deleteLiveSession(ctx, sessionId) {
   const persistence = ctx.sessionPersistence
   const snapshot = await persistence.stat(sessionId).catch((error) => {
     throw new DeleteError('storage-error', `cannot read the session store: ${describe(error)}`)
   })
-  if (snapshot === undefined) throw new DeleteError('session-not-found', `session '${sessionId}' does not exist`)
+  if (snapshot === undefined && !isLiveSession(ctx, sessionId)) {
+    throw new DeleteError('session-not-found', `session '${sessionId}' does not exist`)
+  }
 
+  // A registry stop request may already have cancelled the turn; wait briefly
+  // for the Agent to settle before refusing on reported activity.
+  const agent = ctx.get('agents')?.get?.(sessionId)
+  if (agent !== undefined && typeof agent.whenIdle === 'function') {
+    const idle = await waitAtMost(agent.whenIdle().then(() => true, () => true), IDLE_WAIT_MS)
+    if (!idle) {
+      throw new DeleteError('session-in-use', `session '${sessionId}' is still finishing work`)
+    }
+  }
   assertIdle(await readActivity(ctx, sessionId), sessionId)
 
+  const headers = await collectHeaders(ctx)
+  if (snapshot !== undefined && !headers.has(sessionId)) headers.set(sessionId, snapshot.header)
+  if (!headers.has(sessionId) && isLiveSession(ctx, sessionId)) {
+    const live = ctx.get('sessions')?.get?.(sessionId)
+    if (live?.header !== undefined) headers.set(sessionId, live.header)
+  }
+  const sessionIds = collectDeletionSet(sessionId, headers.values())
+
   const root = await resolveRoot(ctx)
-  const directory = await locateSessionDirectory(root, snapshot.header.cwd, sessionId)
-  if (directory === undefined) {
+  let removedRoot = false
+  for (const id of [...sessionIds].reverse()) {
+    const directory = await locateSessionDirectory(root, headers.get(id)?.cwd, id)
+    if (directory === undefined) {
+      if (id === sessionId) {
+        if (!isLiveSession(ctx, sessionId)) {
+          throw new DeleteError('session-not-found', `session '${sessionId}' has no directory under the configured store`)
+        }
+      } else {
+        continue
+      }
+    } else {
+      try {
+        await fsp.rm(directory, { recursive: true, maxRetries: 2 })
+      } catch (error) {
+        if (error?.code !== 'ENOENT') {
+          throw new DeleteError('io-error', `cannot remove ${directory}: ${describe(error)}`)
+        }
+      }
+      await pruneEmptyProjectDirectory(root, directory)
+    }
+    if (id === sessionId) removedRoot = true
+  }
+  if (!removedRoot && !isLiveSession(ctx, sessionId)) {
     throw new DeleteError('session-not-found', `session '${sessionId}' has no directory under the configured store`)
   }
 
-  // A turn can start between the first check and the removal; ask the activity
-  // providers once more at the last moment.
-  assertIdle(await readActivity(ctx, sessionId), sessionId)
+  await cleanRegistryReferences(ctx, sessionIds)
+  announceRemoved(ctx, sessionIds)
+  return sessionIds
+}
 
-  const freedBytes = await directoryBytes(directory)
+/**
+ * Wait for `promise` to settle or for the timeout; a late rejection is ignored.
+ * @param promise - the work to await.
+ * @param milliseconds - the wait bound.
+ * @returns whether the promise settled in time.
+ */
+function waitAtMost(promise, milliseconds) {
+  return new Promise((resolveWait) => {
+    let settled = false
+    const timer = setTimeout(() => {
+      if (settled) return
+      settled = true
+      resolveWait(false)
+    }, milliseconds)
+    timer.unref?.()
+    promise.then(() => {
+      if (settled) return
+      settled = true
+      clearTimeout(timer)
+      resolveWait(true)
+    }, () => {
+      if (settled) return
+      settled = true
+      clearTimeout(timer)
+      resolveWait(true)
+    })
+  })
+}
+
+/**
+ * Clear registry references for a deletion the registry did not perform
+ * itself. Every call is idempotent and best-effort.
+ * @param ctx - context carrying `workspaceRegistry`.
+ * @param sessionIds - deleted members.
+ */
+async function cleanRegistryReferences(ctx, sessionIds) {
+  const registry = ctx.get('workspaceRegistry')
+  if (registry === undefined) return
+  let workspaces = []
   try {
-    await fsp.rm(directory, { recursive: true, maxRetries: 2 })
-  } catch (error) {
-    // A concurrent deletion already removed it: the requested end state holds.
-    if (error?.code !== 'ENOENT') {
-      throw new DeleteError('io-error', `cannot remove ${directory}: ${describe(error)}`)
+    workspaces = registry.list?.() ?? []
+  } catch {
+    workspaces = []
+  }
+  for (const id of sessionIds) {
+    try {
+      await registry.unpinSession?.(id)
+    } catch {
+      // Not pinned, or the registry is unavailable: best-effort cleanup.
+    }
+    try {
+      await registry.unarchiveSession?.(id)
+    } catch {
+      // Not archived, or the registry is unavailable: best-effort cleanup.
+    }
+    for (const workspace of workspaces) {
+      try {
+        await workspace.detachSession?.(id)
+      } catch {
+        // A concurrent registry write may have already detached it.
+      }
     }
   }
-  await pruneEmptyProjectDirectory(root, directory)
+}
 
-  // A deleted Session can still be live in this process (its Agent keeps the
-  // unlinked log open), and the catalog serves every live Session from memory,
-  // so the sidebar row would survive until a restart. Announce the removal on
-  // the same forwarded Host event a disposed Session emits; every connected
-  // client drops the row and marks the resident view removed immediately.
+/**
+ * Collect every known Session header: stored sessions plus the live ones.
+ * @param ctx - context providing `sessionPersistence`.
+ * @returns headers by id.
+ */
+async function collectHeaders(ctx) {
+  const headers = new Map()
+  let snapshots
   try {
-    ctx.emit('api-session/removed', sessionId)
+    snapshots = await ctx.sessionPersistence.list()
   } catch (error) {
-    console.warn('session-deleter: could not announce the session removal:', error)
+    throw new DeleteError('storage-error', `cannot read the session store: ${describe(error)}`)
   }
+  for (const snapshot of snapshots) {
+    if (snapshot?.header?.id !== undefined) headers.set(snapshot.header.id, snapshot.header)
+  }
+  try {
+    for (const session of ctx.get('sessions')?.list?.() ?? []) {
+      if (session?.header?.id !== undefined) headers.set(session.header.id, session.header)
+    }
+  } catch {
+    // Live headers are additive; stored headers still describe the set.
+  }
+  return headers
+}
 
-  return { sessionId, directory, freedBytes }
+/**
+ * Copy of the Workspace registry's deletion-set rule: the root plus every
+ * descendant reachable through `parentSession` whose origin is `subagent` or
+ * `side`. Ordinary forks and rewind children stay.
+ * @param rootId - the requested root.
+ * @param headers - every known header.
+ * @returns root first, then descendants in breadth-first order.
+ */
+function collectDeletionSet(rootId, headers) {
+  const children = new Map()
+  for (const header of headers) {
+    if (header?.parentSession === undefined) continue
+    if (header.origin !== 'subagent' && header.origin !== 'side') continue
+    const siblings = children.get(header.parentSession)
+    if (siblings === undefined) children.set(header.parentSession, [header.id])
+    else if (!siblings.includes(header.id)) siblings.push(header.id)
+  }
+  const collected = [rootId]
+  const seen = new Set(collected)
+  for (let index = 0; index < collected.length; index += 1) {
+    for (const child of children.get(collected[index]) ?? []) {
+      if (seen.has(child)) continue
+      seen.add(child)
+      collected.push(child)
+    }
+  }
+  return collected
 }
 
 /**
@@ -371,31 +642,6 @@ async function pruneEmptyProjectDirectory(root, directory) {
 }
 
 /**
- * Sum the bytes a directory holds; a failure reports an unknown size (0).
- * @param directory - the directory to measure.
- * @returns the total file bytes.
- */
-async function directoryBytes(directory) {
-  let total = 0
-  let entries
-  try {
-    entries = await fsp.readdir(directory, { withFileTypes: true })
-  } catch {
-    return 0
-  }
-  for (const entry of entries) {
-    const path = join(directory, entry.name)
-    try {
-      if (entry.isDirectory()) total += await directoryBytes(path)
-      else if (entry.isFile()) total += (await fsp.stat(path)).size
-    } catch {
-      // A vanished or unreadable file contributes nothing.
-    }
-  }
-  return total
-}
-
-/**
  * Reproduce the backend's readable project-directory key so a cold session can
  * be located without listing every project.
  * @param cwd - the session's recorded directory.
@@ -484,7 +730,7 @@ async function serve(ctx, request, response) {
       ok: true,
       sessionId: result.sessionId,
       removed: true,
-      freedBytes: result.freedBytes,
+      deletedSessionIds: result.deletedSessionIds,
     })
   } catch (error) {
     if (error instanceof DeleteError) {
@@ -593,8 +839,12 @@ function statusOf(code) {
     case 'invalid-session-id': return 400
     case 'session-not-found': return 404
     case 'session-in-use': return 409
+    case 'subagent-session': return 409
+    case 'delete-unsupported': return 503
     case 'storage-unavailable': return 503
+    case 'storage-error': return 503
     case 'activity-check-failed': return 503
+    case 'delete-failed': return 500
     default: return 500
   }
 }
@@ -626,17 +876,6 @@ function send(response, status, payload) {
 function describe(error) {
   if (error instanceof Error) return error.message
   return String(error)
-}
-
-/**
- * Render a byte count for the tool result.
- * @param bytes - the count.
- * @returns a short human-readable size.
- */
-function formatBytes(bytes) {
-  if (bytes < 1024) return `${bytes} B`
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KiB`
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MiB`
 }
 
 export { DeleteError, deleteSession }

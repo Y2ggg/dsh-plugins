@@ -88,12 +88,15 @@ window.__ModuleLoader__.load({
       'action.delete': 'Delete session',
       'untitled': 'Untitled session',
       'dialog.title': 'Delete session',
-      'dialog.description': 'Delete “{title}” permanently? Its log will be removed from this computer and the conversation cannot be restored.',
+      'dialog.description': 'Delete “{title}” permanently? Its stored history, together with any subagent and side conversations it created, will be removed from this computer and cannot be restored. Running work is stopped first.',
       'dialog.cancel': 'Cancel',
       'dialog.confirm': 'Delete permanently',
       'dialog.pending': 'Deleting…',
       'dialog.close': 'Close',
-      'error.inUse': 'This session still has running work (a turn, subagent, background job, or active reminder). Stop it, then try again.',
+      'error.inUse': 'This session is still running or held open by another process. Stop it or close the DSH that holds it, then try again.',
+      'error.subagent': 'A subagent session can only be deleted together with the session that created it.',
+      'error.unsupported': 'The configured session store does not support permanent deletion.',
+      'error.incomplete': 'The deletion did not finish and some content remains: {message}',
       'error.notFound': 'This session no longer exists.',
       'error.storage': 'The session store could not be read or located.',
       'error.invalid': 'This session cannot be deleted.',
@@ -106,12 +109,15 @@ window.__ModuleLoader__.load({
       'action.delete': '删除会话',
       'untitled': '未命名会话',
       'dialog.title': '删除会话',
-      'dialog.description': '确定要永久删除「{title}」吗？该会话的完整日志将从本机移除，删除后无法恢复。',
+      'dialog.description': '确定要永久删除「{title}」吗？该会话的完整日志，以及由它派生的子 agent 与侧边对话，都将从本机移除，删除后无法恢复；运行中的工作会先被停止。',
       'dialog.cancel': '取消',
       'dialog.confirm': '永久删除',
       'dialog.pending': '正在删除…',
       'dialog.close': '关闭',
-      'error.inUse': '该会话仍在运行（回合、子 agent、后台任务或定时提醒）。请先停止运行，再重试。',
+      'error.inUse': '该会话正在运行，或仍被其他进程占用。请先停止运行或关闭占用它的 DSH，再重试。',
+      'error.subagent': '子 agent 会话只能随创建它的会话一起删除。',
+      'error.unsupported': '当前会话存储后端不支持永久删除。',
+      'error.incomplete': '删除未完成，部分内容仍保留：{message}',
       'error.notFound': '该会话已不存在。',
       'error.storage': '无法读取或定位会话存储目录。',
       'error.invalid': '该会话无法删除。',
@@ -324,17 +330,21 @@ window.__ModuleLoader__.load({
     /** Map a Host refusal to a localized line, falling back to its own message. */
     function messageFor(error, t) {
       const code = error !== null && typeof error === 'object' ? error.code : undefined
+      const detail = error instanceof Error && error.message !== '' ? error.message : String(error)
+      if (code === 'delete-failed') return t('error.incomplete', { message: detail })
       const known = code === undefined ? undefined : {
         'session-in-use': 'error.inUse',
         'session-not-found': 'error.notFound',
         'storage-unavailable': 'error.storage',
+        'storage-error': 'error.storage',
         'activity-check-failed': 'error.storage',
         'invalid-session-id': 'error.invalid',
+        'subagent-session': 'error.subagent',
+        'delete-unsupported': 'error.unsupported',
         forbidden: 'error.forbidden',
         network: 'error.network',
       }[code]
       if (known !== undefined) return t(known)
-      const detail = error instanceof Error && error.message !== '' ? error.message : String(error)
       return t('error.unknown', { message: detail })
     }
 
