@@ -33,7 +33,7 @@ dsh plugin --profile <profile> add @william-yang/dsh-session-search
 
 主页由 [`scripts/build-plugin-site.mjs`](./scripts/build-plugin-site.mjs) 从 [`docs/index.json`](./docs/index.json) 生成。发布新版本后运行 `pnpm run build:index`，会一起更新索引、图标和主页；只改主页模板或样式后，也可以运行 `pnpm run build:site` 单独重建 `docs/index.html`。
 
-这些插件面向 DSH 0.3.x，当前在 0.3.0-rc.4 上验证。各插件的功能、限制和安装说明见上表中的链接。
+这些插件当前面向 DSH 0.4.x，已在 0.4.0-rc.1 上验证；DSH 0.3.x 请安装各插件 README 里注明的旧版本。各插件的功能、限制和安装说明见上表中的链接。
 
 ## 开发
 

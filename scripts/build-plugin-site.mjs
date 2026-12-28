@@ -129,7 +129,7 @@ export function renderPluginSite(index) {
         <li>MIT 开源</li>
         <li>${pluginCount} 个插件</li>
         <li>无需构建</li>
-        <li>DSH 0.3.x</li>
+        <li>DSH 0.4.x</li>
       </ul>
     </section>
 
@@ -137,7 +137,7 @@ export function renderPluginSite(index) {
       <header class="section-head">
         <p class="eyebrow">Plugins</p>
         <h2 id="plugins-title">${pluginCount} 个插件，各解决一件小事</h2>
-        <p class="section-lead">每个标题链接到对应的 README，那里有功能说明、限制和配置。当前在 DSH 0.3.0-rc.4 上验证。</p>
+        <p class="section-lead">每个标题链接到对应的 README，那里有功能说明、限制和配置。当前在 DSH 0.4.0-rc.1 上验证。</p>
       </header>
       <div class="plugin-grid">
 ${cards}
