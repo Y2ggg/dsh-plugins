@@ -12,6 +12,11 @@ dsh plugin --profile <profile> add @william-yang/dsh-workspace-status
 
 也可以让 DSH 中的 Agent 通过 `plugin_manager` 安装这个包。
 
+## 兼容性
+
+- 1.0.1 起适配 DSH 0.4.x（`engines.dsh` 为 `^0.4.0-rc.1`），包括 Workspace 环境模型和 `uiSession:sessionStatus` 关联服务键。
+- DSH 0.3.x 请继续使用 1.0.0。
+
 ## 显示什么
 
 状态栏按工作区聚合显示：

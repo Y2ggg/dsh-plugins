@@ -1281,7 +1281,7 @@ window.__ModuleLoader__.load({
     }
 
     const plugin = {
-      inject: ['slots', 'locale', 'uiWorkspace', 'uiSession', 'uiSession.sessionStatus'],
+      inject: ['slots', 'locale', 'uiWorkspace', 'uiSession', 'uiSession:sessionStatus'],
       apply(ctx) {
         ctx.effect(() => ctx.locale.register(NS, { en, zh }), 'workspace-status: dictionaries')
 

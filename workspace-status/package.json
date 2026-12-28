@@ -1,6 +1,6 @@
 {
   "name": "@william-yang/dsh-workspace-status",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "type": "module",
   "description": "Adds a bottom status bar that shows which workspaces have running, waiting, or unread sessions, even when folded.",
   "license": "MIT",
@@ -19,7 +19,7 @@
     "icon.svg"
   ],
   "engines": {
-    "dsh": "^0.3.0-rc.4"
+    "dsh": "^0.4.0-rc.1"
   },
   "publishConfig": {
     "access": "public",
