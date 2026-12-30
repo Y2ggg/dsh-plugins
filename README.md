@@ -7,7 +7,7 @@
 | 插件 | 功能 | npm |
 | --- | --- | --- |
 | [attention-notify](./attention-notify/README.md) | 任务完成、出错或等待你处理时提醒 | [@william-yang/dsh-attention-notify](https://www.npmjs.com/package/@william-yang/dsh-attention-notify) |
-| [session-deleter](./session-deleter/README.md) | 从侧边栏永久删除本机会话，并提供 `session_delete` 工具 | [@william-yang/dsh-session-deleter](https://www.npmjs.com/package/@william-yang/dsh-session-deleter) |
+| [session-deleter](./session-deleter/README.md) | 从侧边栏永久删除本机会话并清理派生数据，提供 `session_delete` 与 `session_cleanup` 工具 | [@william-yang/dsh-session-deleter](https://www.npmjs.com/package/@william-yang/dsh-session-deleter) |
 | [session-search](./session-search/README.md) | 搜索当前会话完整日志并跳转到命中位置 | [@william-yang/dsh-session-search](https://www.npmjs.com/package/@william-yang/dsh-session-search) |
 | [token-cost](./token-cost/README.md) | 在 token 用量旁显示估算的人民币费用与明细 | [@william-yang/dsh-token-cost](https://www.npmjs.com/package/@william-yang/dsh-token-cost) |
 | [workspace-status](./workspace-status/README.md) | 在窗口底部汇总各工作区的运行中、待处理和未读会话 | [@william-yang/dsh-workspace-status](https://www.npmjs.com/package/@william-yang/dsh-workspace-status) |
@@ -33,7 +33,7 @@ dsh plugin --profile <profile> add @william-yang/dsh-session-search
 
 主页由 [`scripts/build-plugin-site.mjs`](./scripts/build-plugin-site.mjs) 从 [`docs/index.json`](./docs/index.json) 生成。发布新版本后运行 `pnpm run build:index`，会一起更新索引、图标和主页；只改主页模板或样式后，也可以运行 `pnpm run build:site` 单独重建 `docs/index.html`。
 
-这些插件当前面向 DSH 0.4.x，已在 0.4.0-rc.1 上验证；DSH 0.3.x 请安装各插件 README 里注明的旧版本。各插件的功能、限制和安装说明见上表中的链接。
+这些插件当前面向 DSH 0.4.x，已在 0.4.0-rc.1 与 0.4.0-rc.2 上验证；其中 session-deleter 1.2.0 要求 DSH 0.4.0-rc.2 及以上。DSH 0.3.x 请安装各插件 README 里注明的旧版本。各插件的功能、限制和安装说明见上表中的链接。
 
 ## 开发
 

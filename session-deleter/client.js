@@ -10,8 +10,11 @@
  *   it closes, so the dialog cannot live inside the row; both halves share a
  *   tiny request store instead.
  *
- * The dialog is the only caller of the Host route (`index.js`); the confirmation
- * it collects is what authorizes an irreversible deletion.
+ * The dialog is the only caller of the Host delete route (`index.js`); the
+ * confirmation it collects is what authorizes an irreversible deletion. The
+ * Client also reads Host tombstones and watches the session list so a deleted
+ * session's browser draft is removed and a still-live Host Agent cannot bring
+ * its ghost row back after a page refresh.
  */
 window.__ModuleLoader__.load({
   id: '@william-yang/dsh-session-deleter',
@@ -22,6 +25,9 @@ window.__ModuleLoader__.load({
 
     const NS = 'local.sessionDeleter'
     const ENDPOINT = '/api/session-deleter/delete'
+    const TOMBSTONES_ENDPOINT = '/api/session-deleter/tombstones'
+    const TOMBSTONE_REFRESH_MS = 3_000
+    const TOMBSTONE_LATE_REFRESH_MS = 8_000
 
     const S = {
       itemWrap: 'sd-item-wrap',
@@ -88,7 +94,7 @@ window.__ModuleLoader__.load({
       'action.delete': 'Delete session',
       'untitled': 'Untitled session',
       'dialog.title': 'Delete session',
-      'dialog.description': 'Delete “{title}” permanently? Its stored history, together with any subagent and side conversations it created, will be removed from this computer and cannot be restored. Running work is stopped first.',
+      'dialog.description': 'Delete “{title}” permanently? Its stored history, derived subagent and side conversations, workspace/archive/pin entries, projection cache, and this browser’s draft will be removed from this computer and cannot be restored. Running work is stopped first. Shared attachments are kept; the session_cleanup tool can reclaim unreferenced ones.',
       'dialog.cancel': 'Cancel',
       'dialog.confirm': 'Delete permanently',
       'dialog.pending': 'Deleting…',
@@ -97,6 +103,7 @@ window.__ModuleLoader__.load({
       'error.subagent': 'A subagent session can only be deleted together with the session that created it.',
       'error.unsupported': 'The configured session store does not support permanent deletion.',
       'error.incomplete': 'The deletion did not finish and some content remains: {message}',
+      'error.remaining': 'Still on disk: {ids}.',
       'error.notFound': 'This session no longer exists.',
       'error.storage': 'The session store could not be read or located.',
       'error.invalid': 'This session cannot be deleted.',
@@ -109,7 +116,7 @@ window.__ModuleLoader__.load({
       'action.delete': '删除会话',
       'untitled': '未命名会话',
       'dialog.title': '删除会话',
-      'dialog.description': '确定要永久删除「{title}」吗？该会话的完整日志，以及由它派生的子 agent 与侧边对话，都将从本机移除，删除后无法恢复；运行中的工作会先被停止。',
+      'dialog.description': '确定要永久删除「{title}」吗？该会话的完整日志、派生的子 agent 与侧边对话、工作区/归档/置顶引用、投影缓存以及本浏览器中的草稿都将从本机移除，删除后无法恢复；运行中的工作会先被停止。共享附件不会被删除，可用 session_cleanup 工具回收不再被任何会话引用的附件。',
       'dialog.cancel': '取消',
       'dialog.confirm': '永久删除',
       'dialog.pending': '正在删除…',
@@ -118,6 +125,7 @@ window.__ModuleLoader__.load({
       'error.subagent': '子 agent 会话只能随创建它的会话一起删除。',
       'error.unsupported': '当前会话存储后端不支持永久删除。',
       'error.incomplete': '删除未完成，部分内容仍保留：{message}',
+      'error.remaining': '仍保留在磁盘上的会话：{ids}。',
       'error.notFound': '该会话已不存在。',
       'error.storage': '无法读取或定位会话存储目录。',
       'error.invalid': '该会话无法删除。',
@@ -145,6 +153,184 @@ window.__ModuleLoader__.load({
     }
 
     const deleteRequest = createStore(null)
+
+    /** Remove a deleted session's unsent draft and saved view preference. */
+    function removeConversationDraft(sessionId) {
+      if (typeof sessionId !== 'string' || sessionId === '') return
+      try {
+        localStorage.removeItem(`dsh.conversation.${sessionId}`)
+      } catch {
+        // Storage can be unavailable; draft cleanup is best-effort.
+      }
+    }
+
+    /**
+     * Create the in-memory tombstone store. Deletion time lets a recycled
+     * session id be distinguished from the deleted lifecycle.
+     * @returns tombstone store.
+     */
+    function createTombstones() {
+      return { ids: new Set(), deletedAt: new Map() }
+    }
+
+    /**
+     * Add session ids to the in-memory tombstone store and drop their drafts.
+     * @param tombstones - deletion tombstone store.
+     * @param ids - deleted session ids.
+     * @param when - deletion time in epoch milliseconds.
+     * @returns whether the tombstone set changed.
+     */
+    function rememberDeletedIds(tombstones, ids, when = Date.now()) {
+      let changed = false
+      for (const id of ids) {
+        if (typeof id !== 'string' || id === '') continue
+        if (!tombstones.ids.has(id)) {
+          tombstones.ids.add(id)
+          tombstones.deletedAt.set(id, when)
+          changed = true
+        }
+        removeConversationDraft(id)
+      }
+      return changed
+    }
+
+    /**
+     * Forget one tombstone, e.g. when a new session recycled the id.
+     * @param tombstones - deletion tombstone store.
+     * @param id - session id.
+     */
+    function forgetDeletedId(tombstones, id) {
+      tombstones.ids.delete(id)
+      tombstones.deletedAt.delete(id)
+    }
+
+    /** Read the Host's tombstone set; failures leave cleanup to list events. */
+    async function fetchTombstoneIds() {
+      try {
+        const response = await fetch(new URL(TOMBSTONES_ENDPOINT, window.location.href).toString(), {
+          method: 'GET',
+          headers: { 'x-session-deleter': '1' },
+          credentials: 'same-origin',
+          cache: 'no-store',
+        })
+        if (!response.ok) return null
+        const payload = await response.json()
+        if (payload === null || typeof payload !== 'object' || payload.ok !== true || !Array.isArray(payload.sessionIds)) {
+          return null
+        }
+        return payload.sessionIds.filter((id) => typeof id === 'string' && id !== '')
+      } catch {
+        return null
+      }
+    }
+
+    /**
+     * Watch the session list for deleted sessions. A draft is removed when a
+     * previously listed session disappears. Host tombstones hide rows that a
+     * still-live Host Agent reintroduces after a page refresh.
+     * @param ctx - Client plugin context.
+     * @param tombstones - shared deletion tombstone store.
+     * @returns a disposer that stops list and timer work.
+     */
+    function installRemovedSessionHandling(ctx, tombstones) {
+      let disposed = false
+      let seen = null
+      let stopList = () => {}
+      const attempted = new Set()
+
+      const scan = () => {
+        if (disposed) return
+        let snapshot
+        try {
+          snapshot = ctx.sessions?.list?.getSnapshot?.()
+        } catch {
+          return
+        }
+        if (snapshot === undefined || snapshot === null || snapshot.phase !== 'ready') return
+        const ids = Array.isArray(snapshot.ids) ? snapshot.ids : []
+        const byId = snapshot.byId !== null && typeof snapshot.byId === 'object' ? snapshot.byId : {}
+        const present = new Set([...ids, ...Object.keys(byId)])
+        if (seen !== null) {
+          for (const id of seen) {
+            if (!present.has(id)) removeConversationDraft(id)
+          }
+        }
+        seen = present
+        for (const id of [...attempted]) {
+          if (!present.has(id)) attempted.delete(id)
+        }
+        for (const id of [...tombstones.ids]) {
+          if (disposed) return
+          // Re-read the snapshot: handling one ghost row can synchronously
+          // remove it and publish a new list, so the outer snapshot is stale.
+          let current
+          try {
+            current = ctx.sessions?.list?.getSnapshot?.()
+          } catch {
+            continue
+          }
+          if (current === undefined || current === null || current.phase !== 'ready') continue
+          const currentIds = Array.isArray(current.ids) ? current.ids : []
+          const currentById = current.byId !== null && typeof current.byId === 'object' ? current.byId : {}
+          const row = currentById[id]
+          if (!currentIds.includes(id) && row === undefined) {
+            attempted.delete(id)
+            continue
+          }
+          // Subagent and side rows are not sidebar rows and may still belong
+          // to an open parent view; leave those to the Host.
+          if (row?.origin === 'subagent' || row?.origin === 'side') continue
+          // A newly created session may recycle a preallocated id. Its
+          // creation time is newer than the deletion, so it is not a ghost.
+          const deletedAt = tombstones.deletedAt.get(id)
+          if (deletedAt !== undefined && typeof row?.updatedAt === 'number' && row.updatedAt > deletedAt) {
+            forgetDeletedId(tombstones, id)
+            attempted.delete(id)
+            continue
+          }
+          if (attempted.has(id)) continue
+          attempted.add(id)
+          removeConversationDraft(id)
+          try {
+            ctx.sessions?.handleSessionRemoved?.(id)
+          } catch {
+            // The periodic tombstone refresh retries after a transient failure.
+          }
+        }
+      }
+
+      const refresh = async () => {
+        const ids = await fetchTombstoneIds()
+        if (disposed || ids === null) return
+        rememberDeletedIds(tombstones, ids)
+        // A successful refresh is also the retry point for rows whose hide
+        // attempt failed transiently.
+        for (const id of tombstones.ids) attempted.delete(id)
+        scan()
+      }
+
+      if (typeof ctx.sessions?.list?.subscribe === 'function') {
+        stopList = ctx.sessions.list.subscribe(scan)
+      }
+      scan()
+      void refresh()
+      // The Host runs its startup sweep shortly after activation; refresh again
+      // so its tombstones also reach a page loaded immediately. The late pass
+      // covers a slow startup sweep or a large session store.
+      const timers = [
+        setTimeout(() => { void refresh() }, TOMBSTONE_REFRESH_MS),
+        setTimeout(() => { void refresh() }, TOMBSTONE_LATE_REFRESH_MS),
+      ]
+
+      return {
+        scan,
+        dispose() {
+          disposed = true
+          for (const timer of timers) clearTimeout(timer)
+          stopList()
+        },
+      }
+    }
 
     function TrashIcon() {
       return h('svg', {
@@ -284,14 +470,19 @@ window.__ModuleLoader__.load({
         if (deleting) return
         setDeleting(true)
         setError(null)
-        deleteStoredSession(request.sessionId).then(() => {
+        deleteStoredSession(request.sessionId).then((result) => {
+          const deletedIds = Array.isArray(result?.deletedSessionIds) && result.deletedSessionIds.length > 0
+            ? result.deletedSessionIds
+            : [request.sessionId]
           // Leave a still-open view first so the removed mark never flashes on
           // screen, then drop the row (the Host's forwarded event does the same).
           if (isMainView) leaveDeletedSession()
-          markDeletedSession(request.sessionId)
+          for (const id of deletedIds) markDeletedSession(id)
           setDeleting(false)
           settle()
         }).catch((reason) => {
+          const removed = Array.isArray(reason?.deletedSessionIds) ? reason.deletedSessionIds : []
+          for (const id of removed) markDeletedSession(id)
           setDeleting(false)
           setError(messageFor(reason, t))
         })
@@ -331,7 +522,13 @@ window.__ModuleLoader__.load({
     function messageFor(error, t) {
       const code = error !== null && typeof error === 'object' ? error.code : undefined
       const detail = error instanceof Error && error.message !== '' ? error.message : String(error)
-      if (code === 'delete-failed') return t('error.incomplete', { message: detail })
+      if (code === 'delete-failed') {
+        const remaining = Array.isArray(error?.remainingSessionIds)
+          ? error.remainingSessionIds.filter((id) => typeof id === 'string' && id !== '')
+          : []
+        const base = t('error.incomplete', { message: detail })
+        return remaining.length > 0 ? `${base} ${t('error.remaining', { ids: remaining.join(', ') })}` : base
+      }
       const known = code === undefined ? undefined : {
         'session-in-use': 'error.inUse',
         'session-not-found': 'error.notFound',
@@ -384,12 +581,31 @@ window.__ModuleLoader__.load({
       error.code = payload !== undefined && payload !== null && typeof payload.code === 'string'
         ? payload.code
         : `http-${response.status}`
+      for (const field of ['remainingSessionIds', 'deletedSessionIds', 'activity']) {
+        if (payload !== undefined && payload !== null && field in payload) error[field] = payload[field]
+      }
       throw error
     }
 
     return {
       inject: ['slots', 'locale', 'sessions'],
       apply(ctx) {
+        const tombstones = createTombstones()
+        const markDeletedSession = (sessionId) => {
+          if (typeof sessionId !== 'string' || sessionId === '') return
+          rememberDeletedIds(tombstones, [sessionId])
+          // Belt and braces for this client: the Host also forwards
+          // `api-session/removed`, which the session service would apply by
+          // itself; calling the same entry point keeps the row disappearing
+          // even if that frame is missed. It never re-reads the Host catalog,
+          // so a still-live Agent cannot resurrect the row.
+          try {
+            ctx.sessions?.handleSessionRemoved?.(sessionId)
+          } catch {
+            // A different client release leaves the row to the Host event.
+          }
+        }
+
         ctx.effect(() => ctx.locale.register(NS, { en, zh }), 'session-deleter: dictionaries')
 
         ctx.effect(() => {
@@ -399,6 +615,11 @@ window.__ModuleLoader__.load({
           document.head.appendChild(style)
           return () => { style.remove() }
         }, 'session-deleter: styles')
+
+        ctx.effect(() => {
+          const handling = installRemovedSessionHandling(ctx, tombstones)
+          return () => { handling.dispose() }
+        }, 'session-deleter: removed-session cleanup')
 
         ctx.slots.inject('sidebar.workspaces.session.menu.item', () => ctx.slots.register({
           name: 'sidebar.workspaces.session.menu.item',
@@ -425,18 +646,7 @@ window.__ModuleLoader__.load({
             hooks: { deleteRequest },
             settleDeleteRequest: () => { deleteRequest.set(null) },
             deleteStoredSession: (sessionId) => postDelete(sessionId),
-            // Belt and braces for this client: the Host also forwards
-            // `api-session/removed`, which the session service would apply by
-            // itself; calling the same entry point keeps the row disappearing
-            // even if that frame is missed. It never re-reads the Host catalog,
-            // so a still-live Agent cannot resurrect the row.
-            markDeletedSession: (sessionId) => {
-              try {
-                ctx.sessions?.handleSessionRemoved?.(sessionId)
-              } catch {
-                // A different client release leaves the row to the Host event.
-              }
-            },
+            markDeletedSession,
             leaveDeletedSession: () => {
               // The deleted conversation may still be the open one; opening a
               // fresh conversation releases its reference so no dead view (and

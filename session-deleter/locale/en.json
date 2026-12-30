@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Session Deleter",
-    "description": "Adds a permanent Delete session action to the menu of every conversation in the sidebar, removing the session and the conversations it created."
+    "description": "Adds a permanent Delete session action to the sidebar menu, cleans derived caches and drafts, and provides tools to sweep orphaned metadata and reclaim unreferenced attachments."
   }
 }
