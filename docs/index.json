@@ -46,8 +46,8 @@
         "zh": "会话删除器"
       },
       "description": {
-        "en": "Adds a permanent Delete session action to the menu of every conversation in the sidebar, removing the session and the conversations it created.",
-        "zh": "在侧边栏每个会话的「⋯」菜单里增加「删除会话」，可永久移除该会话及其派生子会话的本地记录。"
+        "en": "Adds a permanent Delete session action to the sidebar menu, cleans derived caches and drafts, and provides tools to sweep orphaned metadata and reclaim unreferenced attachments.",
+        "zh": "在侧边栏每个会话的「⋯」菜单里增加「删除会话」，清理投影缓存与草稿，并提供孤儿数据清扫与未引用附件回收工具。"
       },
       "icon": "icons/session-deleter.svg",
       "author": "william-yang",
@@ -58,13 +58,13 @@
       },
       "versions": [
         {
-          "version": "1.1.0",
-          "publishTimestamp": 1798446396,
+          "version": "1.2.0",
+          "publishTimestamp": 1798620778,
           "source": {
             "type": "npm"
           },
           "engines": {
-            "dsh": "^0.4.0-rc.1"
+            "dsh": "^0.4.0-rc.2"
           }
         }
       ]
